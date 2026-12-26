@@ -5,7 +5,8 @@ import { formatScheduleSlotsVi, getDayLabelVi } from '@/shared/lib/scheduleBitma
 import type { CourseResponse } from '@/shared/lib/types';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
-import { WeeklyTimetableGrid, type TimetableEntry } from '@/shared/ui/WeeklyTimetableGrid';
+import { MonthlyTimetable } from '@/shared/ui/MonthlyTimetable';
+import type { TimetableEntry } from '@/shared/ui/WeeklyTimetableGrid';
 import { createStudentApi } from './studentApi';
 import { AdvisorChat } from './tuat/AdvisorChat';
 import { useConversationContext, warningText } from './tuat/conversation';
@@ -16,9 +17,10 @@ const DAYS_OF_WEEK = [1, 2, 3, 4, 5, 6, 7] as const;
 export default function StudentAdvisorPage() {
   const apiClient = useApiClient();
   const studentApi = useMemo(() => createStudentApi(apiClient), [apiClient]);
-  const { turns, tuat } = useConversationContext();
+  const { turns, tuat, terms } = useConversationContext();
   // A question about grades or fees keeps the last suggested timetable on screen.
   const suggestion = turns.filter((turn) => !turn.answer?.informational).at(-1)?.answer;
+  const previewTerm = terms?.find((term) => term.id === suggestion?.termId);
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [previewOptionIndex, setPreviewOptionIndex] = useState<number | null>(null);
@@ -253,7 +255,7 @@ export default function StudentAdvisorPage() {
                         className="btn btn-sm"
                         onClick={() => setPreviewOptionIndex(showGrid ? null : idx)}
                       >
-                        {showGrid ? 'Ẩn lưới thời khóa biểu' : 'Xem thử trên lưới tuần'}
+                        {showGrid ? 'Ẩn lịch' : 'Xem thử trên lịch tháng'}
                       </button>
                     </div>
                   </div>
@@ -297,8 +299,8 @@ export default function StudentAdvisorPage() {
                     </table>
                   </div>
 
-                  {showGrid ? (
-                    <WeeklyTimetableGrid entries={previewEntries} title={`Xem thử ${opt.optionLabel}`} />
+                  {showGrid && previewTerm ? (
+                    <MonthlyTimetable term={previewTerm} entries={previewEntries} title={`Xem thử ${opt.optionLabel}`} />
                   ) : null}
                 </section>
               );

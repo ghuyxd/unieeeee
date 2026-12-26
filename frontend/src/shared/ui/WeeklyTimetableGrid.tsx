@@ -33,7 +33,13 @@ interface PlacedSlot {
   entry: TimetableEntry;
   slot: ScheduleSlotLike;
   conflict: boolean;
-  canSpan: boolean;
+}
+
+/** One table cell: classes whose periods touch, each listed once even when they meet in different weeks. */
+interface Block {
+  start: number;
+  end: number;
+  items: PlacedSlot[];
 }
 
 const DAYS = Array.from({ length: SCHEDULE_DAYS_PER_WEEK }, (_, idx) => idx + 1);
@@ -93,7 +99,7 @@ export function WeeklyTimetableGrid({
     }
   };
 
-  const { cellMap, skipCells, hasAnySlot, conflictCount } = useMemo(() => {
+  const { blocks, skipCells, hasAnySlot, conflictCount } = useMemo(() => {
     const activeItems: Array<{ entry: TimetableEntry; slot: ScheduleSlotLike }> = [];
     for (const entry of entries) {
       for (const slot of entry.slots) {
@@ -112,50 +118,32 @@ export function WeeklyTimetableGrid({
       ),
     );
 
-    const cells = new Map<string, PlacedSlot[]>();
+    const placed = activeItems
+      .map((item, idx) => ({ ...item, conflict: conflictFlags[idx] }))
+      .sort(({ slot: a }, { slot: b }) =>
+        a.startPeriod - b.startPeriod || a.weeksMask.indexOf('1') - b.weeksMask.indexOf('1'));
+    const blockMap = new Map<string, Block>();
     const skips = new Set<string>();
-    const periodOccupancy = new Map<string, number>();
-
-    for (const { slot } of activeItems) {
-      for (let offset = 0; offset < slot.periodCount; offset += 1) {
-        const key = `${slot.dayOfWeek}-${slot.startPeriod + offset}`;
-        periodOccupancy.set(key, (periodOccupancy.get(key) ?? 0) + 1);
+    for (const day of DAYS) {
+      let block: Block | undefined;
+      for (const item of placed) {
+        const { dayOfWeek, startPeriod: start, periodCount } = item.slot;
+        if (dayOfWeek !== day) continue;
+        const end = start + periodCount - 1;
+        if (block && start <= block.end) {
+          block.items.push(item);
+          block.end = Math.max(block.end, end);
+        } else {
+          block = { start, end, items: [item] };
+          blockMap.set(`${day}-${start}`, block);
+        }
+        for (let period = block.start + 1; period <= block.end; period += 1) skips.add(`${day}-${period}`);
       }
     }
 
-    activeItems.forEach((item, idx) => {
-      const { entry, slot } = item;
-      const conflict = conflictFlags[idx];
-      let canSpan = true;
-      for (let offset = 0; offset < slot.periodCount; offset += 1) {
-        const key = `${slot.dayOfWeek}-${slot.startPeriod + offset}`;
-        if ((periodOccupancy.get(key) ?? 0) !== 1) {
-          canSpan = false;
-          break;
-        }
-      }
-
-      if (canSpan) {
-        const startKey = `${slot.dayOfWeek}-${slot.startPeriod}`;
-        const list = cells.get(startKey) ?? [];
-        list.push({ entry, slot, conflict, canSpan: true });
-        cells.set(startKey, list);
-        for (let offset = 1; offset < slot.periodCount; offset += 1) {
-          skips.add(`${slot.dayOfWeek}-${slot.startPeriod + offset}`);
-        }
-      } else {
-        for (let offset = 0; offset < slot.periodCount; offset += 1) {
-          const pKey = `${slot.dayOfWeek}-${slot.startPeriod + offset}`;
-          const list = cells.get(pKey) ?? [];
-          list.push({ entry, slot, conflict, canSpan: false });
-          cells.set(pKey, list);
-        }
-      }
-    });
-
     const conflicts = conflictFlags.filter(Boolean).length;
     return {
-      cellMap: cells,
+      blocks: blockMap,
       skipCells: skips,
       hasAnySlot: activeItems.length > 0,
       conflictCount: conflicts,
@@ -219,17 +207,15 @@ export function WeeklyTimetableGrid({
                     if (skipCells.has(key)) {
                       return null;
                     }
-                    const items = cellMap.get(key);
-                    if (!items || items.length === 0) {
+                    const block = blocks.get(key);
+                    if (!block) {
                       return <td key={key} />;
                     }
-                    const singleSpanning = items.length === 1 && items[0].canSpan;
-                    const rowSpan = singleSpanning ? items[0].slot.periodCount : 1;
 
                     return (
-                      <td key={key} rowSpan={rowSpan}>
+                      <td key={key} rowSpan={block.end - block.start + 1}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', height: '100%' }}>
-                          {items.map(({ entry, slot, conflict }, itemIdx) => {
+                          {block.items.map(({ entry, slot, conflict }, itemIdx) => {
                             const statusClass = conflict
                               ? 'slot-conflict'
                               : entry.status === 'RESERVED'

@@ -656,6 +656,34 @@ textarea {
   font-size: 0.75rem;
 }
 
+.timetable-month th:first-child {
+  width: auto;
+}
+
+.timetable-month td {
+  height: 84px;
+}
+
+.timetable-month time {
+  display: block;
+  padding: 0.1rem 0.25rem 0.25rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.timetable-month .timetable-slot {
+  height: auto;
+}
+
+.timetable-month .timetable-slot + .timetable-slot {
+  margin-top: 0.25rem;
+}
+
+.timetable-month-off {
+  background-color: var(--bg-subtle);
+  opacity: 0.6;
+}
+
 /* Auth Pages */
 .auth-page {
   min-height: 100vh;
