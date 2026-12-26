@@ -107,8 +107,8 @@ load_demo_ai_env() {
             export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-deepseek-chat}"
             export OPENAI_CHAT_TEMPERATURE="${OPENAI_CHAT_TEMPERATURE:-0.2}"
             export AI_ADVISOR_TIMEOUT="${AI_ADVISOR_TIMEOUT:-30s}"
-            DEMO_AI_MODE="deepseek"
-            log_info "Demo AI Advisor: OpenAI-compatible DeepSeek mode enabled (key loaded from .demo-api-key; secret redacted)"
+            DEMO_AI_MODE="$OPENAI_CHAT_MODEL via $OPENAI_BASE_URL"
+            log_info "Demo AI Advisor: OpenAI-compatible model $DEMO_AI_MODE (key loaded from .demo-api-key; secret redacted)"
         else
             export SPRING_AI_CHAT_PROVIDER="none"
             log_warn "Demo AI Advisor: .demo-api-key did not define OPENAI_API_KEY; using deterministic fallback"

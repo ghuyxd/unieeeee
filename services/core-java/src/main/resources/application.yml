@@ -76,11 +76,10 @@ spring:
         speech: none
     openai:
       api-key: ${OPENAI_API_KEY:disabled}
-      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
       chat:
-        options:
-          model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
-          temperature: ${OPENAI_CHAT_TEMPERATURE:0.2}
+        model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+        temperature: ${OPENAI_CHAT_TEMPERATURE:0.2}
 
 server:
   port: ${SERVER_PORT:8080}

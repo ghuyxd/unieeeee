@@ -10,7 +10,7 @@ Chuẩn bị môi trường, TLS và tài khoản theo [hướng dẫn khởi đ
 ./scripts/unieee.sh --runtime docker up --hot-path --build
 ```
 
-Để dùng OpenAI, đặt `SPRING_AI_CHAT_PROVIDER=openai` và `OPENAI_API_KEY` trong môi trường máy chủ hoặc tệp `.env` tại gốc repo trước khi khởi động. Có thể đặt `OPENAI_CHAT_MODEL`. Script sẽ nạp thêm `infra/compose.ai.yml` để cấp kết nối ra ngoài cho `core-java`. Giữ khóa ở máy chủ, tránh đưa vào Git hoặc các biến `VITE_*`. Mặc định Java dùng bộ xếp lịch dự phòng khi thiếu mô hình AI.
+Để dùng OpenAI, đặt `SPRING_AI_CHAT_PROVIDER=openai` và `OPENAI_API_KEY` trong môi trường máy chủ hoặc tệp `.env` tại gốc repo trước khi khởi động. Có thể đặt `OPENAI_CHAT_MODEL` và `OPENAI_BASE_URL` để dùng máy chủ khác tương thích OpenAI. Script sẽ nạp thêm `infra/compose.ai.yml` để cấp kết nối ra ngoài cho `core-java`. Giữ khóa ở máy chủ, tránh đưa vào Git hoặc các biến `VITE_*`. Mặc định Java dùng bộ xếp lịch dự phòng khi thiếu mô hình AI.
 
 Để phát triển giao diện riêng, dùng Node.js 24, chạy `npm ci` rồi `npm run dev` trong `frontend`. Vite chuyển tiếp `/api` và `/auth` đến cổng HTTPS 8443 trên máy cục bộ. Có thể đặt `VITE_PROXY_TARGET` để đổi đích. Keycloak cần cho phép URI chuyển hướng về đường dẫn `/oidc/callback` của máy chủ Vite.
 
