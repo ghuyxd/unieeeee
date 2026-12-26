@@ -3,7 +3,7 @@ name: unieee
 services:
   # Mode 1: Quick Tunnel (no custom domain required -> https://*.trycloudflare.com)
   cloudflared-quick:
-    image: docker.io/cloudflare/cloudflared:2025.2.1
+    image: docker.io/cloudflare/cloudflared:2026.12.2
     container_name: unieee-cloudflared
     profiles: ["cf-quick"]
     restart: unless-stopped
@@ -24,7 +24,7 @@ services:
   # Mode 2: Named Tunnel with custom domain configured in Cloudflare Zero Trust
   # Point the Public Hostname in Cloudflare Dashboard to: http://reverse-proxy:8088
   cloudflared-named:
-    image: docker.io/cloudflare/cloudflared:2025.2.1
+    image: docker.io/cloudflare/cloudflared:2026.12.2
     container_name: unieee-cloudflared
     profiles: ["cf-named"]
     restart: unless-stopped
