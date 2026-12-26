@@ -64,7 +64,7 @@ class AiAdvisorGuardrailsTest {
             mock(SectionSeatCacheReader.class)
         );
         ToolCallback[] callbacks = toolGuardrail.verifyToolObject(realTools);
-        assertThat(callbacks).hasSize(4);
+        assertThat(callbacks).hasSize(5);
         assertThat(callbacks)
             .extracting(cb -> cb.getToolDefinition().name())
             .containsExactlyInAnyOrderElementsOf(ReadOnlyToolGuardrail.ALLOWED_TOOL_NAMES);

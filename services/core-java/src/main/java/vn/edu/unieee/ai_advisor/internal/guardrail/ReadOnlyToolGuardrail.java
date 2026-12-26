@@ -27,6 +27,7 @@ public class ReadOnlyToolGuardrail {
         "getMyAcademicSummary",
         "getTermPolicySummary",
         "searchOpenCourseSections",
+        "findBestSchedule",
         "validateScheduleCombination"
     );
 

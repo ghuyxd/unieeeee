@@ -184,6 +184,7 @@ The `ai_advisor` module (`POST /api/v1/ai/advisor/chat`) operates in two modes c
      - `getMyAcademicSummary` (curriculum progress, GPA, passed/failed courses, financial clearance)
      - `getTermPolicySummary` (active term policy rules)
      - `searchOpenCourseSections` (open sections + estimated seat counts from Redis/Catalog)
+     - `findBestSchedule` (backend search for the conflict-free plan with the most credits, plus left-out courses and reasons)
      - `validateScheduleCombination` (deterministic 24x112 Bitmask + policy check)
    - **Guardrails & Resilience Defaults:**
      - `studentId` is extracted strictly from the authenticated JWT `SecurityContext`, never from LLM arguments or request body.

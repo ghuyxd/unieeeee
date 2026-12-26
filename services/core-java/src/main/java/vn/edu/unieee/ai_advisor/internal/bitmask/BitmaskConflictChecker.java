@@ -2,11 +2,10 @@ package vn.edu.unieee.ai_advisor.internal.bitmask;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
@@ -17,9 +16,6 @@ import vn.edu.unieee.catalog.dto.ScheduleSlotResponse;
  */
 @Component
 public class BitmaskConflictChecker {
-
-    public static final short MORNING_MAX_PERIOD = 5;
-    public static final short EVENING_MIN_PERIOD = 11;
 
     public ScheduleBitmaskValue decodeSectionBitmask(CourseSectionDetailResponse section) {
         if (section == null) {
@@ -137,28 +133,13 @@ public class BitmaskConflictChecker {
         );
     }
 
+    /** True when no class falls on an avoided day or touches an avoided part of the day. */
     public boolean matchesPreferences(
         List<ScheduleSlotResponse> schedules,
-        Collection<Short> avoidDaysOfWeek,
-        boolean avoidMorningPeriods,
-        boolean avoidEveningPeriods
+        Collection<Short> avoidedDays,
+        Collection<Session> avoidedSessions
     ) {
-        if (schedules == null || schedules.isEmpty()) {
-            return true;
-        }
-        Set<Short> avoidedDays = avoidDaysOfWeek == null ? Set.of() : new HashSet<>(avoidDaysOfWeek);
-        for (ScheduleSlotResponse slot : schedules) {
-            if (avoidedDays.contains(slot.dayOfWeek())) {
-                return false;
-            }
-            if (avoidMorningPeriods && slot.startPeriod() <= MORNING_MAX_PERIOD) {
-                return false;
-            }
-            int endPeriod = slot.startPeriod() + slot.periodCount() - 1;
-            if (avoidEveningPeriods && endPeriod >= EVENING_MIN_PERIOD) {
-                return false;
-            }
-        }
-        return true;
+        return schedules == null || schedules.stream().noneMatch(slot ->
+            avoidedDays.contains(slot.dayOfWeek()) || !Collections.disjoint(Session.of(slot), avoidedSessions));
     }
 }

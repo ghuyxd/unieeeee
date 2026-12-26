@@ -62,6 +62,26 @@ class AcademicFactsWriter {
         return String.join("\n\n", paragraphs);
     }
 
+    /** Grounds the model on what is open, so listing or counting courses needs no tool call. */
+    static String openCourses(AdvisorContextSnapshot snapshot) {
+        Map<String, String> open = snapshot.openCourses();
+        EnrollmentPolicyResponse policy = snapshot.activePolicy();
+        String limit = policy == null || !policy.enforceCreditLimit() ? ""
+            : " Quy chế cho phép tối đa " + AdvisorReadOnlyTools.resolveEffectiveMaxCredits(policy, snapshot.student().cumulativeGpa())
+                + " tín chỉ cả kỳ, đã đăng ký " + snapshot.enrolledCredits() + " tín chỉ.";
+        if (open.isEmpty()) {
+            return "Kỳ này không còn môn nào đang mở mà bạn có thể đăng ký thêm." + limit;
+        }
+        Map<String, Integer> credits = snapshot.openSectionsById().values().stream()
+            .collect(Collectors.toMap(CourseSectionDetailResponse::courseCode, CourseSectionDetailResponse::credits, (a, b) -> a));
+        return "Kỳ này bạn có thể đăng ký " + open.size() + " môn, tổng "
+            + open.keySet().stream().mapToInt(credits::get).sum() + " tín chỉ: "
+            + open.entrySet().stream().limit(MAX_LISTED_COURSES)
+                .map(course -> course.getKey() + " " + course.getValue() + " (" + credits.get(course.getKey()) + " TC)")
+                .collect(Collectors.joining(", "))
+            + (open.size() > MAX_LISTED_COURSES ? " và " + (open.size() - MAX_LISTED_COURSES) + " môn khác." : ".") + limit;
+    }
+
     private static String progress(AdvisorContextSnapshot snapshot) {
         StudentProfileResponse student = snapshot.student();
         Set<String> passed = codes(snapshot.results(), true);

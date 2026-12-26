@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import vn.edu.unieee.ai_advisor.internal.bitmask.Session;
 import vn.edu.unieee.catalog.dto.CourseResponse;
 
 /**
@@ -34,16 +35,6 @@ record AdvisorQuestion(
 ) {
 
     enum Topic { PROGRESS, REMAINING, PREREQUISITE, REGISTRATION, SCHEDULE }
-
-    enum Session {
-        MORNING("buổi sáng"), AFTERNOON("buổi chiều"), EVENING("buổi tối");
-
-        final String label;
-
-        Session(String label) {
-            this.label = label;
-        }
-    }
 
     private enum Kind { AVOID, ONLY, PREFER, RESET, COMMA, DAYS, SESSION, COURSE }
 
@@ -92,7 +83,8 @@ record AdvisorQuestion(
 
     static AdvisorQuestion parse(String message, Collection<CourseResponse> courses) {
         String text = Normalizer.normalize(message, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
-        String plain = withoutDiacritics(text);
+        // "đăng kí" is as common as "đăng ký"; both have the same length, so positions still match.
+        String plain = withoutDiacritics(text).replace("dang ki", "dang ky");
 
         List<Token> tokens = new ArrayList<>();
         find(AVOID, plain, m -> isAvoidWord(text, plain, m), m -> tokens.add(new Token(m.start(), Kind.AVOID,

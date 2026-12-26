@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import vn.edu.unieee.ai_advisor.internal.service.AdvisorQuestion.Session;
+import vn.edu.unieee.ai_advisor.internal.bitmask.Session;
 import vn.edu.unieee.ai_advisor.internal.service.AdvisorQuestion.Topic;
 import vn.edu.unieee.catalog.dto.CourseResponse;
 

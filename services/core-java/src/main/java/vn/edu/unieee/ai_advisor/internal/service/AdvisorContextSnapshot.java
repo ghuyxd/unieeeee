@@ -1,5 +1,6 @@
 package vn.edu.unieee.ai_advisor.internal.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +53,15 @@ record AdvisorContextSnapshot(
             .filter(section -> section.sectionId() == sectionId)
             .map(MyRegistrationEligibilityResponse.Section::action)
             .findFirst().orElse("REGISTER");
+    }
+
+    /** Code and name of every open course worth taking now: neither enrolled nor already passed. */
+    Map<String, String> openCourses() {
+        Map<String, String> open = new LinkedHashMap<>();
+        openSectionsById.values().stream()
+            .filter(section -> !isEnrolled(section.courseId()) && !"IMPROVE".equals(actionFor(section.id())))
+            .forEach(section -> open.put(section.courseCode(), section.courseName()));
+        return open;
     }
 
     /** Null when nothing stops the student from registering. */

@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskCheckResult;
 import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskConflictChecker;
 import vn.edu.unieee.ai_advisor.internal.bitmask.ScheduleBitmaskValue;
 import vn.edu.unieee.ai_advisor.internal.bitmask.SectionBitmaskInput;
+import vn.edu.unieee.ai_advisor.internal.bitmask.Session;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
 import vn.edu.unieee.catalog.dto.ScheduleSlotResponse;
 
@@ -133,15 +136,29 @@ class BitmaskConflictCheckerTest {
     void matchesPreferencesFiltersAvoidedDaysMorningAndEveningPeriods() {
         ScheduleSlotResponse morningMon = new ScheduleSlotResponse(UUID.randomUUID(), (short) 2, (short) 1, (short) 3, ALL_WEEKS, "A1");
         ScheduleSlotResponse afternoonWed = new ScheduleSlotResponse(UUID.randomUUID(), (short) 4, (short) 7, (short) 3, ALL_WEEKS, "A2");
-        ScheduleSlotResponse eveningFri = new ScheduleSlotResponse(UUID.randomUUID(), (short) 6, (short) 10, (short) 3, ALL_WEEKS, "A3");
+        ScheduleSlotResponse eveningFri = new ScheduleSlotResponse(UUID.randomUUID(), (short) 6, (short) 13, (short) 3, ALL_WEEKS, "A3");
 
-        assertThat(checker.matchesPreferences(List.of(), List.of((short) 2), true, true)).isTrue();
-        assertThat(checker.matchesPreferences(null, List.of((short) 2), true, true)).isTrue();
+        assertThat(checker.matchesPreferences(List.of(), List.of((short) 2), EnumSet.of(Session.MORNING, Session.EVENING))).isTrue();
+        assertThat(checker.matchesPreferences(null, List.of((short) 2), EnumSet.of(Session.MORNING, Session.EVENING))).isTrue();
 
-        assertThat(checker.matchesPreferences(List.of(morningMon), List.of((short) 2), false, false)).isFalse();
-        assertThat(checker.matchesPreferences(List.of(morningMon), List.of(), true, false)).isFalse();
-        assertThat(checker.matchesPreferences(List.of(eveningFri), List.of(), false, true)).isFalse();
-        assertThat(checker.matchesPreferences(List.of(afternoonWed), List.of((short) 2, (short) 6), true, true)).isTrue();
+        assertThat(checker.matchesPreferences(List.of(morningMon), List.of((short) 2), Set.of())).isFalse();
+        assertThat(checker.matchesPreferences(List.of(morningMon), List.of(), Set.of(Session.MORNING))).isFalse();
+        assertThat(checker.matchesPreferences(List.of(eveningFri), List.of(), Set.of(Session.EVENING))).isFalse();
+        assertThat(checker.matchesPreferences(List.of(afternoonWed), List.of((short) 2, (short) 6), EnumSet.of(Session.MORNING, Session.EVENING))).isTrue();
+    }
+
+    @Test
+    void sessionsFollowTheKmaSchoolDay() {
+        assertThat(sessions(4, 3)).containsExactly(Session.MORNING);
+        assertThat(sessions(1, 6)).containsExactly(Session.MORNING);
+        assertThat(sessions(6, 3)).containsExactly(Session.AFTERNOON);
+        assertThat(sessions(10, 3)).containsExactly(Session.AFTERNOON);
+        assertThat(sessions(13, 3)).containsExactly(Session.EVENING);
+        assertThat(sessions(5, 3)).containsExactly(Session.MORNING, Session.AFTERNOON);
+    }
+
+    private static Set<Session> sessions(int start, int count) {
+        return Session.of(new ScheduleSlotResponse(UUID.randomUUID(), (short) 2, (short) start, (short) count, ALL_WEEKS, "A1"));
     }
 
     private static CourseSectionDetailResponse section(

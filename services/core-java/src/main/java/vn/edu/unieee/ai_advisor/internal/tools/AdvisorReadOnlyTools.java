@@ -2,12 +2,16 @@ package vn.edu.unieee.ai_advisor.internal.tools;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -20,7 +24,9 @@ import vn.edu.unieee.account.dto.StudentProfileResponse;
 import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskCheckResult;
 import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskConflictChecker;
 import vn.edu.unieee.ai_advisor.internal.bitmask.ScheduleConflictDetail;
+import vn.edu.unieee.ai_advisor.internal.bitmask.SchedulePlanner;
 import vn.edu.unieee.ai_advisor.internal.bitmask.SectionBitmaskInput;
+import vn.edu.unieee.ai_advisor.internal.bitmask.Session;
 import vn.edu.unieee.ai_advisor.internal.cache.SectionSeatCacheReader;
 import vn.edu.unieee.ai_advisor.internal.guardrail.AiAdvisorToolContext;
 import vn.edu.unieee.ai_advisor.internal.guardrail.ScheduleSuggestionPostValidator;
@@ -46,6 +52,7 @@ import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 public class AdvisorReadOnlyTools {
 
     private static final int MAX_SECTION_SEARCH_RESULTS = 30;
+    private static final int MAX_CREDITS_WITHOUT_POLICY = 20;
 
     private final AccountFacade accountFacade;
     private final CatalogFacade catalogFacade;
@@ -172,7 +179,7 @@ public class AdvisorReadOnlyTools {
         Set<Long> registrableIds = eligibility.registrableSectionIds();
         Set<Long> accessibleIds = eligibility.sections().stream()
             .map(MyRegistrationEligibilityResponse.Section::sectionId)
-            .collect(java.util.stream.Collectors.toSet());
+            .collect(Collectors.toSet());
         List<CourseSectionSummaryResponse> matching = catalogFacade.listSectionsByTerm(resolvedTermId).stream()
             .filter(sec -> "OPEN".equalsIgnoreCase(sec.status()) && accessibleIds.contains(sec.id()))
             .filter(sec -> requestedCodes.isEmpty()
@@ -210,7 +217,7 @@ public class AdvisorReadOnlyTools {
                 detail.lecturerId(),
                 cachedSeats.getOrDefault(detail.id(), detail.availableSeats()),
                 detail.maxCapacity(),
-                detail.schedules() == null ? List.of() : detail.schedules()
+                detail.schedules() == null ? List.of() : detail.schedules().stream().map(ClassMeeting::from).toList()
             ))
             .toList();
 
@@ -220,6 +227,94 @@ public class AdvisorReadOnlyTools {
             missingPrerequisites,
             ScheduleSuggestionPostValidator.SEAT_AVAILABILITY_DISCLAIMER
         );
+    }
+
+    @Tool(
+        name = "findBestSchedule",
+        description = "Read-only search that tries every combination of open sections and returns the conflict-free timetable with the most credits, the courses left out with the reason, and a fuller timetable that ignores the preferences when one exists."
+    )
+    public BestScheduleToolResult findBestSchedule(
+        @ToolParam(required = false, description = "Only use classes entirely inside these parts of the day: MORNING (periods 1-6), AFTERNOON (7-12), EVENING (13-16). Leave empty for any time.") List<String> onlySessions,
+        @ToolParam(required = false, description = "Days without classes, e.g. ['Thứ 2', 'Thứ 7', 'Chủ nhật']. Leave empty for none.") List<String> avoidDays,
+        @ToolParam(required = false, description = "Only these course codes. Leave empty for all open courses.") List<String> courseCodes,
+        @ToolParam(required = false, description = "Credit limit for the whole term if the student gave one. Leave empty for the policy limit.") Integer maxCredits,
+        ToolContext toolContext
+    ) {
+        AiAdvisorToolContext ctx = AiAdvisorToolContext.from(toolContext);
+        UUID termId = ctx.termId();
+        Set<String> codes = courseCodes == null ? Set.of() : courseCodes.stream()
+            .filter(code -> code != null && !code.isBlank())
+            .map(code -> code.trim().toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
+
+        MyRegistrationEligibilityResponse eligibility = registrationFacade.getMyRegistrationEligibility(termId);
+        Map<Long, String> actions = eligibility.sections().stream()
+            .collect(Collectors.toMap(MyRegistrationEligibilityResponse.Section::sectionId,
+                MyRegistrationEligibilityResponse.Section::action, (a, b) -> a));
+        Set<Long> registrableIds = eligibility.registrableSectionIds();
+        List<CourseSectionSummaryResponse> open = catalogFacade.listSectionsByTerm(termId).stream()
+            .filter(sec -> "OPEN".equalsIgnoreCase(sec.status()) && actions.containsKey(sec.id()))
+            .filter(sec -> codes.isEmpty() || codes.contains(sec.courseCode().toUpperCase(Locale.ROOT)))
+            .toList();
+        List<Long> ids = open.stream().map(CourseSectionSummaryResponse::id).filter(registrableIds::contains)
+            // Passed courses are only worth repeating when the student asks for them.
+            .filter(id -> !codes.isEmpty() || !"IMPROVE".equals(actions.get(id)))
+            .toList();
+        List<CourseSectionDetailResponse> sections = ids.isEmpty() ? List.of() : catalogFacade.getSectionDetailsByIds(ids);
+        List<Long> enrolledIds = registrationFacade.getStudentTimetable(termId).stream().map(EnrollmentResponse::sectionId).toList();
+        List<CourseSectionDetailResponse> enrolled = enrolledIds.isEmpty() ? List.of() : catalogFacade.getSectionDetailsByIds(enrolledIds);
+        Map<Long, Integer> seats = sectionSeatCacheReader.readEstimatedAvailableSeats(ids);
+
+        EnrollmentPolicyResponse policy = loadOptionalPolicy(termId);
+        int limit = policy != null && policy.enforceCreditLimit()
+            ? resolveEffectiveMaxCredits(policy, accountFacade.getStudent(ctx.studentId()).cumulativeGpa()) : MAX_CREDITS_WITHOUT_POLICY;
+        if (maxCredits != null && maxCredits > 0) {
+            limit = Math.min(limit, maxCredits);
+        }
+
+        Set<Session> avoidedSessions = avoidedSessions(onlySessions);
+        Set<Short> avoidedDays = parseDays(avoidDays);
+        Predicate<CourseSectionDetailResponse> fits = section ->
+            bitmaskConflictChecker.matchesPreferences(section.schedules(), avoidedDays, avoidedSessions);
+        ToIntFunction<CourseSectionDetailResponse> weight = section -> "RETAKE".equals(actions.get(section.id())) ? 1 : 0;
+        SchedulePlanner planner = new SchedulePlanner(bitmaskConflictChecker);
+        SchedulePlanner.Plan strict = planner.plan(sections, seats, enrolled, fits, fits, weight, limit);
+        SchedulePlanner.Plan relaxed = planner.plan(sections, seats, enrolled, section -> true, fits, weight, limit);
+
+        List<String> missingPrerequisites = open.stream().filter(sec -> !registrableIds.contains(sec.id()))
+            .map(sec -> sec.courseCode() + " " + sec.courseName()).distinct().toList();
+        return new BestScheduleToolResult(
+            strict.sections().size() + strict.missing().size(),
+            limit,
+            enrolled.stream().map(section -> section.courseCode() + " " + section.courseName()).toList(),
+            PlannedSchedule.from(strict, fits),
+            relaxed.sections().size() > strict.sections().size() ? PlannedSchedule.from(relaxed, fits) : null,
+            missingPrerequisites
+        );
+    }
+
+    private static Set<Session> avoidedSessions(List<String> onlySessions) {
+        Set<Session> wanted = EnumSet.noneOf(Session.class);
+        for (String name : onlySessions == null ? List.<String>of() : onlySessions) {
+            for (Session session : Session.values()) {
+                if (name != null && (session.name().equalsIgnoreCase(name.trim()) || name.toLowerCase(Locale.ROOT)
+                    .contains(session.label.substring("buổi ".length())))) {
+                    wanted.add(session);
+                }
+            }
+        }
+        return wanted.isEmpty() ? Set.of() : EnumSet.complementOf(EnumSet.copyOf(wanted));
+    }
+
+    private static Set<Short> parseDays(List<String> names) {
+        Set<Short> days = new LinkedHashSet<>();
+        for (String name : names == null ? List.<String>of() : names) {
+            for (short day = 1; day <= 7 && name != null; day++) {
+                if (SchedulePlanner.dayLabel(day).equalsIgnoreCase(name.trim())) {
+                    days.add(day);
+                }
+            }
+        }
+        return days;
     }
 
     @Tool(
@@ -251,7 +346,7 @@ public class AdvisorReadOnlyTools {
 
         List<CourseSectionDetailResponse> fetchedDetails = catalogFacade.getSectionDetailsByIds(sectionIds);
         Map<Long, CourseSectionDetailResponse> fetchedById = fetchedDetails.stream()
-            .collect(java.util.stream.Collectors.toMap(CourseSectionDetailResponse::id, s -> s, (a, b) -> a));
+            .collect(Collectors.toMap(CourseSectionDetailResponse::id, s -> s, (a, b) -> a));
 
         Set<Long> registrableIds = registrationFacade.getMyRegistrationEligibility(resolvedTermId).registrableSectionIds();
         List<Long> invalidSectionIds = new ArrayList<>();
@@ -287,7 +382,7 @@ public class AdvisorReadOnlyTools {
         Set<UUID> passedCourseIds = accountFacade.listStudentCourseResults(ctx.studentId()).stream()
             .filter(StudentCourseResultResponse::passed)
             .map(StudentCourseResultResponse::courseId)
-            .collect(java.util.stream.Collectors.toSet());
+            .collect(Collectors.toSet());
 
         EnrollmentPolicyResponse policy = loadOptionalPolicy(resolvedTermId);
         List<String> missingPrerequisites = checkMissingPrerequisites(
@@ -492,8 +587,21 @@ public class AdvisorReadOnlyTools {
         UUID lecturerId,
         int estimatedAvailableSeats,
         int maxCapacity,
-        List<ScheduleSlotResponse> schedules
+        List<ClassMeeting> schedules
     ) {
+    }
+
+    /** Names the weekday: "Thứ 5" is stored as 4, and models read the bare number as "Thứ 4". */
+    public record ClassMeeting(String day, int startPeriod, int endPeriod, String weeksMask, String roomCode) {
+        static ClassMeeting from(ScheduleSlotResponse slot) {
+            return new ClassMeeting(
+                SchedulePlanner.dayLabel(slot.dayOfWeek()),
+                slot.startPeriod(),
+                slot.startPeriod() + slot.periodCount() - 1,
+                slot.weeksMask(),
+                slot.roomCode()
+            );
+        }
     }
 
     public record OpenSectionsToolResult(
@@ -502,6 +610,45 @@ public class AdvisorReadOnlyTools {
         List<String> coursesMissingPrerequisites,
         String seatDisclaimer
     ) {
+    }
+
+    /**
+     * @param bestWithinPreferences the timetable that respects every preference
+     * @param fullerIgnoringPreferences present only when it holds more courses than the one above
+     */
+    public record BestScheduleToolResult(
+        int openCourseCount,
+        int creditLimit,
+        List<String> alreadyEnrolledCourses,
+        PlannedSchedule bestWithinPreferences,
+        PlannedSchedule fullerIgnoringPreferences,
+        List<String> coursesMissingPrerequisites
+    ) {
+    }
+
+    public record PlannedSchedule(
+        List<Long> sectionIds,
+        int courseCount,
+        int credits,
+        List<String> classes,
+        List<String> classesOutsidePreferences,
+        List<SchedulePlanner.MissingCourse> coursesLeftOut
+    ) {
+        static PlannedSchedule from(SchedulePlanner.Plan plan, Predicate<CourseSectionDetailResponse> fits) {
+            return new PlannedSchedule(
+                plan.sections().stream().map(CourseSectionDetailResponse::id).toList(),
+                plan.sections().size(),
+                plan.credits(),
+                plan.sections().stream().map(PlannedSchedule::describe).toList(),
+                plan.sections().stream().filter(fits.negate()).map(PlannedSchedule::describe).toList(),
+                plan.missing()
+            );
+        }
+
+        private static String describe(CourseSectionDetailResponse section) {
+            return section.courseName() + " (" + section.sectionCode() + ", " + section.credits() + " TC): "
+                + SchedulePlanner.describeTimes(section.schedules());
+        }
     }
 
     public record ScheduleValidationToolResult(

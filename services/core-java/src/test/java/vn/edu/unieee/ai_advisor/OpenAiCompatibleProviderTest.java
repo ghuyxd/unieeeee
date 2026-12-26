@@ -91,7 +91,7 @@ class OpenAiCompatibleProviderTest {
             assertThat(request.authorization()).isEqualTo("Bearer test-key");
             assertThat(request.body().path("model").asString()).isEqualTo("local-model");
             assertThat(request.body().path("temperature").asDouble()).isEqualTo(0.7);
-            assertThat(request.body().path("tools").size()).isEqualTo(4);
+            assertThat(request.body().path("tools").size()).isEqualTo(5);
         });
         JsonNode toolResult = received.getLast().body().path("messages").values().stream().toList().getLast();
         assertThat(toolResult.path("role").asString()).isEqualTo("tool");

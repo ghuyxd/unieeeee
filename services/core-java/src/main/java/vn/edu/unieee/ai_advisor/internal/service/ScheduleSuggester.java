@@ -16,10 +16,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import vn.edu.unieee.ai_advisor.dto.AiAdvisorChatRequest;
-import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskCheckResult;
 import vn.edu.unieee.ai_advisor.internal.bitmask.BitmaskConflictChecker;
-import vn.edu.unieee.ai_advisor.internal.bitmask.SectionBitmaskInput;
-import vn.edu.unieee.ai_advisor.internal.service.AdvisorQuestion.Session;
+import vn.edu.unieee.ai_advisor.internal.bitmask.SchedulePlanner;
+import vn.edu.unieee.ai_advisor.internal.bitmask.SchedulePlanner.MissingCourse;
+import vn.edu.unieee.ai_advisor.internal.bitmask.SchedulePlanner.Plan;
+import vn.edu.unieee.ai_advisor.internal.bitmask.Session;
 import vn.edu.unieee.ai_advisor.internal.tools.AdvisorReadOnlyTools;
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
@@ -31,6 +32,7 @@ import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
 class ScheduleSuggester {
 
     private static final int DEFAULT_MAX_CREDITS = 20;
+    private static final int MAX_LISTED_MISSING = 8;
 
     private final BitmaskConflictChecker bitmaskConflictChecker;
     private final CatalogFacade catalogFacade;
@@ -67,28 +69,15 @@ class ScheduleSuggester {
         // "Xếp CS301 và CS204" means only those courses; with a credit target the rest is filled in.
         boolean namedOnly = !named.isEmpty() && requested == null;
         List<CourseSectionDetailResponse> candidates = snapshot.openSectionsById().values().stream()
-            .filter(section -> snapshot.estimatedSeatsBySectionId().getOrDefault(section.id(), section.availableSeats()) > 0)
             .filter(section -> required.isEmpty() || required.contains(section.courseCode().toUpperCase(Locale.ROOT)))
             .filter(section -> !namedOnly || named.contains(section.courseCode()))
             .filter(section -> !question.avoidedCourseCodes().contains(section.courseCode()))
             // Passed courses are only worth repeating when the student asks for them.
             .filter(section -> !"IMPROVE".equals(snapshot.actionFor(section.id()))
                 || named.contains(section.courseCode()) || !required.isEmpty())
-            .filter(section -> fits(section, avoidedDays, avoidedSessions))
-            .sorted(priority(question, snapshot))
+            .sorted(priority(snapshot))
             .toList();
 
-        List<Long> picked = pickWithoutConflicts(candidates, snapshot.existingEnrolledSections(), limit);
-        return new ScheduleSuggestion(picked, describe(
-            picked, question, avoidedDays, avoidedSessions, requested, limit, snapshot, existingCredits
-        ));
-    }
-
-    private Comparator<CourseSectionDetailResponse> priority(AdvisorQuestion question, AdvisorContextSnapshot snapshot) {
-        Map<UUID, Integer> curriculumOrder = new HashMap<>();
-        for (CurriculumCourseResponse course : AdvisorReadOnlyTools.curriculumCourses(catalogFacade, snapshot.student())) {
-            curriculumOrder.put(course.courseId(), course.recommendedSemester() + (course.mandatory() ? 0 : 100));
-        }
         Set<Short> otherDays = new HashSet<>();
         for (short day = 1; day <= 7 && !question.preferredDays().isEmpty(); day++) {
             if (!question.preferredDays().contains(day)) {
@@ -97,49 +86,32 @@ class ScheduleSuggester {
         }
         Set<Session> otherSessions = question.preferredSessions().isEmpty()
             ? Set.of() : EnumSet.complementOf(EnumSet.copyOf(question.preferredSessions()));
+        Plan plan = new SchedulePlanner(bitmaskConflictChecker).plan(
+            candidates, snapshot.estimatedSeatsBySectionId(), snapshot.existingEnrolledSections(),
+            section -> bitmaskConflictChecker.matchesPreferences(section.schedules(), avoidedDays, avoidedSessions),
+            section -> bitmaskConflictChecker.matchesPreferences(section.schedules(), otherDays, otherSessions),
+            section -> named.contains(section.courseCode()) ? 1000
+                : "RETAKE".equals(snapshot.actionFor(section.id())) ? 1 : 0,
+            limit
+        );
+        List<Long> picked = plan.sections().stream().map(CourseSectionDetailResponse::id).toList();
+        return new ScheduleSuggestion(picked, describe(
+            picked, plan.missing(), question, avoidedDays, avoidedSessions, requested, limit, snapshot, existingCredits
+        ));
+    }
+
+    private Comparator<CourseSectionDetailResponse> priority(AdvisorContextSnapshot snapshot) {
+        Map<UUID, Integer> curriculumOrder = new HashMap<>();
+        for (CurriculumCourseResponse course : AdvisorReadOnlyTools.curriculumCourses(catalogFacade, snapshot.student())) {
+            curriculumOrder.put(course.courseId(), course.recommendedSemester() + (course.mandatory() ? 0 : 100));
+        }
         return Comparator
-            .comparing((CourseSectionDetailResponse section) -> !question.courseCodes().contains(section.courseCode()))
-            .thenComparing(section -> !fits(section, otherDays, otherSessions))
-            .thenComparing(section -> !"RETAKE".equals(snapshot.actionFor(section.id())))
-            .thenComparing(section -> curriculumOrder.getOrDefault(section.courseId(), Integer.MAX_VALUE))
+            .comparing((CourseSectionDetailResponse section) -> curriculumOrder.getOrDefault(section.courseId(), Integer.MAX_VALUE))
             .thenComparing(CourseSectionDetailResponse::id);
     }
 
-    private boolean fits(CourseSectionDetailResponse section, Set<Short> avoidedDays, Set<Session> avoidedSessions) {
-        return bitmaskConflictChecker.matchesPreferences(
-            section.schedules(),
-            avoidedDays,
-            avoidedSessions.contains(Session.MORNING),
-            avoidedSessions.contains(Session.EVENING)
-        ) && !(avoidedSessions.contains(Session.AFTERNOON) && isInAfternoon(section));
-    }
-
-    private static boolean isInAfternoon(CourseSectionDetailResponse section) {
-        return section.schedules() != null && section.schedules().stream().anyMatch(slot ->
-            slot.startPeriod() < BitmaskConflictChecker.EVENING_MIN_PERIOD
-                && slot.startPeriod() + slot.periodCount() - 1 > BitmaskConflictChecker.MORNING_MAX_PERIOD);
-    }
-
-    private List<Long> pickWithoutConflicts(
-        List<CourseSectionDetailResponse> candidates,
-        List<CourseSectionDetailResponse> existingEnrolled,
-        int maxCredits
-    ) {
-        List<SectionBitmaskInput> existing = existingEnrolled.stream().map(bitmaskConflictChecker::toInput).toList();
-        List<SectionBitmaskInput> chosen = new ArrayList<>();
-        for (CourseSectionDetailResponse candidate : candidates) {
-            List<SectionBitmaskInput> attempt = new ArrayList<>(chosen);
-            attempt.add(bitmaskConflictChecker.toInput(candidate));
-            BitmaskCheckResult check = bitmaskConflictChecker.checkCombination(attempt, existing);
-            if (check.conflictFree() && check.totalCredits() <= maxCredits) {
-                chosen = attempt;
-            }
-        }
-        return chosen.stream().map(SectionBitmaskInput::sectionId).toList();
-    }
-
     private String describe(
-        List<Long> picked, AdvisorQuestion question, Set<Short> avoidedDays, Set<Session> avoidedSessions,
+        List<Long> picked, List<MissingCourse> missing, AdvisorQuestion question, Set<Short> avoidedDays, Set<Session> avoidedSessions,
         Integer requested, int limit, AdvisorContextSnapshot snapshot, int existingCredits
     ) {
         List<CourseSectionDetailResponse> sections = picked.stream().map(snapshot.openSectionsById()::get).toList();
@@ -180,6 +152,18 @@ class ScheduleSuggester {
         }
         if (!criteria.isEmpty()) {
             text.append("\nYêu cầu mình hiểu: ").append(String.join("; ", criteria)).append(".");
+        }
+
+        // With a credit target the student did not ask for every course, so only named ones need an explanation.
+        List<MissingCourse> unexplained = requested != null ? List.of() : missing.stream()
+            .filter(course -> !question.courseCodes().contains(course.courseCode())).toList();
+        if (!unexplained.isEmpty()) {
+            text.append("\nMôn chưa xếp được:");
+            unexplained.stream().limit(MAX_LISTED_MISSING).forEach(course -> text.append("\n• ").append(course.courseCode())
+                .append(" ").append(course.courseName()).append(": ").append(course.reason()).append("."));
+            if (unexplained.size() > MAX_LISTED_MISSING) {
+                text.append("\n• và ").append(unexplained.size() - MAX_LISTED_MISSING).append(" môn khác.");
+            }
         }
 
         Set<String> pickedCodes = sections.stream().map(CourseSectionDetailResponse::courseCode).collect(Collectors.toSet());

@@ -88,7 +88,7 @@ class AiAdvisorAnswersTest {
         section(3, "CS203", 4, 1);
         section(4, "CS204", 3, 6);
         section(5, "CS301", 5, 1);
-        section(6, "ENG201", 4, 11);
+        section(6, "ENG201", 4, 13);
         section(7, "CS204", 6, 1);
         section(8, "CS101", 7, 6);
 
@@ -142,6 +142,7 @@ class AiAdvisorAnswersTest {
 
         assertThat(ask("Em có còn nợ học phí không?").summary())
             .contains("không còn nợ", "không bị chặn", "từ 0 đến 20", "Đợt 1 (đến 17:00 01/09/2026)");
+        assertThat(ask("tổng cộng kì này có thể đăng kí bao nhiêu tín chỉ").summary()).contains("từ 0 đến 20");
         assertThat(ask("Hôm nay trời đẹp nhỉ").summary()).contains("chưa hiểu").contains("Học phí");
     }
 
@@ -167,7 +168,9 @@ class AiAdvisorAnswersTest {
         assertThat(answer.summary()).contains("cả kỳ tối đa 6 tín chỉ; tránh buổi sáng");
 
         assertThat(picked(ask("Xếp thêm 6 tín chỉ, trừ thứ hai"))).containsExactly("CS204", "ENG201");
-        assertThat(picked(ask("Chỉ học buổi tối"))).containsExactly("ENG201");
+        var evenings = ask("Chỉ học buổi tối");
+        assertThat(picked(evenings)).containsExactly("ENG201");
+        assertThat(evenings.summary()).contains("Môn chưa xếp được:", "CS201 CS201 Name: không có lớp hợp ngày, buổi yêu cầu");
         assertThat(ask("Xếp lịch chỉ học buổi chiều chủ nhật").scheduleOptions()).isEmpty();
         assertThat(ask("Xếp cho em 3 tín chỉ").summary()).contains("đủ mức 3 tín chỉ");
     }
@@ -230,6 +233,8 @@ class AiAdvisorAnswersTest {
 
         var found = tools.searchOpenCourseSections(TERM.toString(), List.of("CS204", "CS301"), context);
         assertThat(found.openSections()).extracting("sectionId").containsExactly(4L, 7L);
+        assertThat(found.openSections()).flatExtracting("schedules").extracting("day", "startPeriod", "endPeriod")
+            .containsExactly(org.assertj.core.groups.Tuple.tuple("Thứ 4", 6, 8), org.assertj.core.groups.Tuple.tuple("Thứ 7", 1, 3));
         assertThat(found.coursesMissingPrerequisites()).containsExactly("CS301");
         assertThat(tools.validateScheduleCombination(TERM.toString(), List.of(4L, 5L), context).invalidSectionIds())
             .containsExactly(5L);
@@ -237,6 +242,40 @@ class AiAdvisorAnswersTest {
             .filteredOn(course -> course.courseCode().equals("CS301"))
             .singleElement().extracting("prerequisites").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
             .containsExactly("CS201 (PREREQUISITE, min grade C)");
+    }
+
+    @Test
+    void bestScheduleToolExplainsWhatIsMissingAndOffersAFullerTimetable() {
+        var tools = new AdvisorReadOnlyTools(accounts, catalog, registration, checker, new NoOpSectionSeatCacheReader());
+        ToolContext context = new ToolContext(new AiAdvisorToolContext(STUDENT, "SV", "sub", TERM).toContextMap());
+
+        var mornings = tools.findBestSchedule(List.of("MORNING"), List.of(), List.of(), null, context);
+        assertThat(mornings.openCourseCount()).isEqualTo(3);
+        assertThat(mornings.alreadyEnrolledCourses()).containsExactly("CS202 CS202 Name");
+        assertThat(mornings.coursesMissingPrerequisites()).containsExactly("CS203 CS203 Name", "CS301 CS301 Name");
+        assertThat(mornings.bestWithinPreferences().sectionIds()).containsExactly(1L, 7L);
+        assertThat(mornings.bestWithinPreferences().coursesLeftOut()).singleElement()
+            .extracting("courseCode", "reason").containsExactly("ENG201", "không có lớp hợp ngày, buổi yêu cầu; chỉ có ENG201-6 (Thứ 5 tiết 13-15)");
+        assertThat(mornings.fullerIgnoringPreferences().sectionIds()).containsExactly(1L, 7L, 6L);
+        assertThat(mornings.fullerIgnoringPreferences().classesOutsidePreferences()).singleElement().asString().contains("ENG201-6");
+
+        var free = tools.findBestSchedule(null, List.of("Thứ 7"), List.of("cs204"), 40, context);
+        assertThat(free.creditLimit()).isEqualTo(20);
+        assertThat(free.bestWithinPreferences().sectionIds()).containsExactly(4L);
+        assertThat(free.fullerIgnoringPreferences()).isNull();
+    }
+
+    @Test
+    void everyModelOptionStatesTheCoursesItLeavesOut() {
+        AtomicReference<String> sent = new AtomicReference<>();
+        ChatModel model = prompt -> {
+            sent.set(prompt.getInstructions().getLast().getText());
+            return reply("{\"summary\":\"Đủ hết.\",\"scheduleOptions\":[{\"optionLabel\":\"A\",\"rationale\":\"Học sáng.\",\"sectionIds\":[1,7]}]}");
+        };
+        var answer = ask(model, request("đủ mọi môn chứ"));
+        assertThat(answer.scheduleOptions().getFirst().rationale())
+            .isEqualTo("Học sáng. Gồm 2/3 môn đang mở cho bạn; chưa có: ENG201 Name.");
+        assertThat(sent.get()).contains("có thể đăng ký 3 môn, tổng 9 tín chỉ", "tối đa 20 tín chỉ cả kỳ, đã đăng ký 3 tín chỉ", "ENG201 ENG201 Name (3 TC)");
     }
 
     private void student(BigDecimal debt) {
