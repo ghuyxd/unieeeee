@@ -17,6 +17,7 @@ const result = {
   recommendedCourseCodes: [],
   guardrailWarnings: [],
   fallbackUsed: false,
+  informational: false,
   disclaimer: 'Chỉ tham khảo.',
 };
 
@@ -120,7 +121,6 @@ describe('Tuất on portal pages', () => {
       'blocked action',
       () => Response.json({ ...result, guardrailWarnings: ['WRITE_ACTION_NOT_PERMITTED: denied'] }),
     ],
-    ['fallback', () => Response.json({ ...result, fallbackUsed: true })],
     ['incomplete response', () => Response.json({ termId: 'open' })],
   ] as const)('looks confused on %s', async (_, response) => {
     backend(async () => response());
@@ -129,6 +129,44 @@ describe('Tuất on portal pages', () => {
     send('Câu hỏi');
     await waitFor(() => expect(motion()).toBe('confused'));
     expect(input()).not.toHaveAttribute('readonly');
+  });
+
+  it('is satisfied with a timetable built without an AI model', async () => {
+    backend(async () => Response.json({ ...result, fallbackUsed: true }));
+    portal();
+    await chat();
+    send('Xếp lịch');
+    await waitFor(() => expect(motion()).toBe('shyReply'));
+    expect(screen.getByText('Gợi ý dự phòng')).toBeInTheDocument();
+  });
+
+  it('shows an answer about records without timetable messages and remembers earlier turns', async () => {
+    const api = backend(async () =>
+      Response.json({
+        ...result,
+        summary: 'GPA của bạn là 2.90.',
+        scheduleOptions: [],
+        fallbackUsed: true,
+        informational: true,
+        guardrailWarnings: ['REGISTRATION_HOLD: Bạn còn nợ học phí.'],
+      }),
+    );
+    portal();
+    await chat();
+    send('GPA của em?');
+    expect(await screen.findByText('GPA của bạn là 2.90.')).toBeInTheDocument();
+    await waitFor(() => expect(motion()).toBe('shyReply'));
+    expect(screen.getByText('Bạn còn nợ học phí.')).toBeInTheDocument();
+    for (const text of ['Gợi ý dự phòng', 'Chưa tìm thấy tổ hợp lớp phù hợp.', 'Xem chi tiết lịch học', 'Chỉ tham khảo.']) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    }
+    send('Thế còn học phí?');
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+    expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({
+      termId: 'open',
+      message: 'Thế còn học phí?',
+      history: [{ question: 'GPA của em?', answer: 'GPA của bạn là 2.90.' }],
+    });
   });
 
   it('rejects blank messages without sending them', async () => {

@@ -29,13 +29,13 @@ import vn.edu.unieee.catalog.dto.CoursePrerequisiteResponse;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
 import vn.edu.unieee.catalog.dto.CourseSectionSummaryResponse;
 import vn.edu.unieee.catalog.dto.CurriculumCourseResponse;
-import vn.edu.unieee.catalog.dto.CurriculumResponse;
 import vn.edu.unieee.catalog.dto.MajorResponse;
 import vn.edu.unieee.catalog.dto.ScheduleSlotResponse;
 import vn.edu.unieee.common.exception.UnieeeBusinessException;
 import vn.edu.unieee.registration.RegistrationFacade;
 import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
 import vn.edu.unieee.registration.dto.EnrollmentResponse;
+import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 
 /**
  * Whitelisted read-only tools exposed to Spring AI ChatClient.
@@ -55,7 +55,7 @@ public class AdvisorReadOnlyTools {
 
     @Tool(
         name = "getMyAcademicSummary",
-        description = "Read-only lookup of the authenticated student's curriculum progress, completed courses, GPA, earned credits, and general eligibility."
+        description = "Read-only lookup of the authenticated student's curriculum progress, completed courses, GPA, earned credits, general eligibility, and the remaining curriculum courses with their prerequisites."
     )
     public AcademicSummaryToolResult getMyAcademicSummary(ToolContext toolContext) {
         AiAdvisorToolContext ctx = AiAdvisorToolContext.from(toolContext);
@@ -149,7 +149,7 @@ public class AdvisorReadOnlyTools {
 
     @Tool(
         name = "searchOpenCourseSections",
-        description = "Read-only search of open course sections in a term with schedule slots and estimated available seats."
+        description = "Read-only search of open course sections available to this student in a term, with schedule slots and estimated available seats. Courses the student cannot take yet are listed separately."
     )
     public OpenSectionsToolResult searchOpenCourseSections(
         @ToolParam(description = "Academic term UUID") String termId,
@@ -168,19 +168,32 @@ public class AdvisorReadOnlyTools {
             }
         }
 
-        List<CourseSectionSummaryResponse> summaries = catalogFacade.listSectionsByTerm(resolvedTermId);
-        List<Long> matchingIds = summaries.stream()
-            .filter(sec -> "OPEN".equalsIgnoreCase(sec.status()))
+        MyRegistrationEligibilityResponse eligibility = registrationFacade.getMyRegistrationEligibility(resolvedTermId);
+        Set<Long> registrableIds = eligibility.registrableSectionIds();
+        Set<Long> accessibleIds = eligibility.sections().stream()
+            .map(MyRegistrationEligibilityResponse.Section::sectionId)
+            .collect(java.util.stream.Collectors.toSet());
+        List<CourseSectionSummaryResponse> matching = catalogFacade.listSectionsByTerm(resolvedTermId).stream()
+            .filter(sec -> "OPEN".equalsIgnoreCase(sec.status()) && accessibleIds.contains(sec.id()))
             .filter(sec -> requestedCodes.isEmpty()
                 || (sec.courseCode() != null && requestedCodes.contains(sec.courseCode().toUpperCase(Locale.ROOT))))
-            .limit(MAX_SECTION_SEARCH_RESULTS)
+            .toList();
+        List<Long> matchingIds = matching.stream()
             .map(CourseSectionSummaryResponse::id)
+            .filter(registrableIds::contains)
+            .limit(MAX_SECTION_SEARCH_RESULTS)
+            .toList();
+        List<String> missingPrerequisites = matching.stream()
+            .filter(sec -> !registrableIds.contains(sec.id()))
+            .map(CourseSectionSummaryResponse::courseCode)
+            .distinct()
             .toList();
 
         if (matchingIds.isEmpty()) {
             return new OpenSectionsToolResult(
                 resolvedTermId,
                 List.of(),
+                missingPrerequisites,
                 ScheduleSuggestionPostValidator.SEAT_AVAILABILITY_DISCLAIMER
             );
         }
@@ -204,13 +217,14 @@ public class AdvisorReadOnlyTools {
         return new OpenSectionsToolResult(
             resolvedTermId,
             items,
+            missingPrerequisites,
             ScheduleSuggestionPostValidator.SEAT_AVAILABILITY_DISCLAIMER
         );
     }
 
     @Tool(
         name = "validateScheduleCombination",
-        description = "Deterministic read-only validation of candidate section IDs against bitmask timetable overlaps, existing confirmed classes, credit limits, and prerequisites."
+        description = "Deterministic read-only validation of candidate section IDs against the sections available to this student, bitmask timetable overlaps, existing confirmed classes, credit limits, and prerequisites."
     )
     public ScheduleValidationToolResult validateScheduleCombination(
         @ToolParam(description = "Academic term UUID") String termId,
@@ -239,11 +253,13 @@ public class AdvisorReadOnlyTools {
         Map<Long, CourseSectionDetailResponse> fetchedById = fetchedDetails.stream()
             .collect(java.util.stream.Collectors.toMap(CourseSectionDetailResponse::id, s -> s, (a, b) -> a));
 
+        Set<Long> registrableIds = registrationFacade.getMyRegistrationEligibility(resolvedTermId).registrableSectionIds();
         List<Long> invalidSectionIds = new ArrayList<>();
         List<CourseSectionDetailResponse> validCandidateDetails = new ArrayList<>();
         for (Long id : sectionIds) {
             CourseSectionDetailResponse detail = id == null ? null : fetchedById.get(id);
-            if (detail == null || !resolvedTermId.equals(detail.termId()) || !"OPEN".equalsIgnoreCase(detail.status())) {
+            if (detail == null || !resolvedTermId.equals(detail.termId()) || !"OPEN".equalsIgnoreCase(detail.status())
+                || !registrableIds.contains(id)) {
                 if (id != null) {
                     invalidSectionIds.add(id);
                 }
@@ -314,6 +330,24 @@ public class AdvisorReadOnlyTools {
         StudentProfileResponse student,
         Set<UUID> passedCourseIds
     ) {
+        return curriculumCourses(catalogFacade, student).stream()
+            .filter(c -> !passedCourseIds.contains(c.courseId()))
+            .map(c -> new CurriculumCourseSummary(
+                c.courseCode(),
+                c.courseName(),
+                c.credits(),
+                c.recommendedSemester(),
+                c.mandatory(),
+                catalogFacade.listPrerequisites(c.courseId()).stream()
+                    .map(p -> p.requiredCourseCode() + " (" + p.relationType()
+                        + (p.minGrade() == null ? "" : ", min grade " + p.minGrade()) + ")")
+                    .toList()
+            ))
+            .toList();
+    }
+
+    /** All courses in the student's curriculum, empty when the major or cohort has none. */
+    public static List<CurriculumCourseResponse> curriculumCourses(CatalogFacade catalogFacade, StudentProfileResponse student) {
         if (student.majorCode() == null || student.cohortCode() == null) {
             return List.of();
         }
@@ -325,27 +359,13 @@ public class AdvisorReadOnlyTools {
             return List.of();
         }
         try {
-            CurriculumResponse curriculum = catalogFacade.getCurriculumByMajorAndCohort(major.id(), student.cohortCode());
-            return curriculum.courses().stream()
-                .filter(c -> !passedCourseIds.contains(c.courseId()))
-                .map(AdvisorReadOnlyTools::toCurriculumSummary)
-                .toList();
+            return catalogFacade.getCurriculumByMajorAndCohort(major.id(), student.cohortCode()).courses();
         } catch (UnieeeBusinessException ex) {
             if (ex.getHttpStatus() == HttpStatus.NOT_FOUND) {
                 return List.of();
             }
             throw ex;
         }
-    }
-
-    private static CurriculumCourseSummary toCurriculumSummary(CurriculumCourseResponse course) {
-        return new CurriculumCourseSummary(
-            course.courseCode(),
-            course.courseName(),
-            course.credits(),
-            course.recommendedSemester(),
-            course.mandatory()
-        );
     }
 
     private EnrollmentPolicyResponse loadOptionalPolicy(UUID termId) {
@@ -398,7 +418,7 @@ public class AdvisorReadOnlyTools {
         return missing;
     }
 
-    private static int resolveEffectiveMaxCredits(EnrollmentPolicyResponse policy, BigDecimal studentGpa) {
+    public static int resolveEffectiveMaxCredits(EnrollmentPolicyResponse policy, BigDecimal studentGpa) {
         int effectiveMax = policy.maxCredits();
         if (policy.gpaBonusThreshold() != null
             && policy.maxCreditsWithBonus() != null
@@ -425,7 +445,8 @@ public class AdvisorReadOnlyTools {
         String courseName,
         int credits,
         short recommendedSemester,
-        boolean mandatory
+        boolean mandatory,
+        List<String> prerequisites
     ) {
     }
 
@@ -478,6 +499,7 @@ public class AdvisorReadOnlyTools {
     public record OpenSectionsToolResult(
         UUID termId,
         List<OpenSectionToolItem> openSections,
+        List<String> coursesMissingPrerequisites,
         String seatDisclaimer
     ) {
     }

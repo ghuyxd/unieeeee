@@ -169,6 +169,8 @@ export interface AiAdvisorChatRequest {
   avoidDaysOfWeek?: number[];
   avoidMorningPeriods?: boolean;
   avoidEveningPeriods?: boolean;
+  /** Earlier turns, oldest first, so follow-up questions make sense. The server accepts six. */
+  history?: { question: string; answer: string }[];
 }
 
 export interface SuggestedSectionResponse {
@@ -202,6 +204,8 @@ export interface AiAdvisorScheduleSuggestionResponse {
   scheduleOptions: ScheduleOptionResponse[];
   filteredOutOptionCount: number;
   fallbackUsed: boolean;
+  /** The summary answers a question; no timetable was expected. */
+  informational: boolean;
   guardrailWarnings: string[];
   disclaimer: string;
   generatedAt: string;

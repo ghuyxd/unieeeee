@@ -17,7 +17,8 @@ export default function StudentAdvisorPage() {
   const apiClient = useApiClient();
   const studentApi = useMemo(() => createStudentApi(apiClient), [apiClient]);
   const { turns, tuat } = useConversationContext();
-  const suggestion = turns.at(-1)?.answer;
+  // A question about grades or fees keeps the last suggested timetable on screen.
+  const suggestion = turns.filter((turn) => !turn.answer?.informational).at(-1)?.answer;
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [previewOptionIndex, setPreviewOptionIndex] = useState<number | null>(null);

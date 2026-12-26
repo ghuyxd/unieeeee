@@ -68,6 +68,7 @@ import vn.edu.unieee.common.exception.ResourceNotFoundException;
 import vn.edu.unieee.common.security.KeycloakJwtAuthenticationConverter;
 import vn.edu.unieee.registration.RegistrationFacade;
 import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
+import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 
 class AiAdvisorToolsAndChatServiceTest {
 
@@ -137,6 +138,7 @@ class AiAdvisorToolsAndChatServiceTest {
         when(catalogFacade.listPrerequisites(any())).thenReturn(List.of());
         when(seatCacheReader.readEstimatedAvailableSeats(anyCollection())).thenReturn(Map.of(101L, 12, 102L, 8));
         when(registrationFacade.getStudentTimetable(termId)).thenReturn(List.of());
+        when(registrationFacade.getMyRegistrationEligibility(termId)).thenReturn(registrable(101L, 102L, 103L));
         when(registrationFacade.getActiveEnrollmentPolicy(termId)).thenReturn(
             new EnrollmentPolicyResponse(
                 UUID.randomUUID(), termId, "POL-1", "Standard", 3, 18,
@@ -292,6 +294,7 @@ class AiAdvisorToolsAndChatServiceTest {
         when(catalogFacade.getSectionDetailsByIds(anyCollection())).thenReturn(List.of(openSec));
         when(catalogFacade.listPrerequisites(any())).thenReturn(List.of());
         when(registrationFacade.getStudentTimetable(termId)).thenReturn(List.of());
+        when(registrationFacade.getMyRegistrationEligibility(termId)).thenReturn(registrable(201L));
         when(registrationFacade.getActiveEnrollmentPolicy(termId))
             .thenThrow(new ResourceNotFoundException("ACTIVE_POLICY_NOT_FOUND", "none"));
 
@@ -404,6 +407,11 @@ class AiAdvisorToolsAndChatServiceTest {
             "OPEN", null,
             List.of(new ScheduleSlotResponse(UUID.randomUUID(), day, start, count, ALL_WEEKS, "B101"))
         );
+    }
+
+    private static MyRegistrationEligibilityResponse registrable(long... sectionIds) {
+        return new MyRegistrationEligibilityResponse(null, java.util.Arrays.stream(sectionIds)
+            .mapToObj(id -> new MyRegistrationEligibilityResponse.Section(id, "REGISTER", true)).toList());
     }
 
     private static CourseSectionSummaryResponse summary(CourseSectionDetailResponse d) {

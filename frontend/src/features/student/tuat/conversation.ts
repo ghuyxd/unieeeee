@@ -15,6 +15,8 @@ type Turn = {
     answer?: Answer;
     error?: string;
 };
+const HISTORY_TURNS = 6;
+const MAX_TEXT = 2000;
 const blocked = new Map([
     ['PROMPT_INJECTION_ATTEMPT_DETECTED', 'Hãy hỏi Tuất về môn học hoặc lịch học của bạn.'],
     [
@@ -25,21 +27,20 @@ const blocked = new Map([
 ]);
 const filtered = new Map([
     ['FILTERED_EMPTY_SCHEDULE_OPTION', 'Đã bỏ phương án không có lớp học.'],
-    ['FILTERED_INVALID_OR_CLOSED_SECTION', 'Đã bỏ phương án có lớp không mở đăng ký.'],
+    ['FILTERED_INVALID_OR_CLOSED_SECTION', 'Đã bỏ phương án có lớp không mở hoặc bạn chưa được phép đăng ký.'],
     ['FILTERED_CONFLICTING_SCHEDULE_OPTION', 'Đã bỏ phương án trùng lịch hoặc trùng học phần.'],
 ]);
 
 export function warningText(warning: string) {
     const code = warning.split(':', 1)[0];
     return (
-        blocked.get(code) ?? filtered.get(code) ?? warning.replace(/^(LLM_\w+|AI_ADVISOR_DISABLED):\s*/, '')
+        blocked.get(code) ?? filtered.get(code) ?? warning.replace(/^[A-Z]+(_[A-Z]+)+:\s*/, '')
     );
 }
 
 function fulfilled(answer: Answer) {
     return (
-        !answer.fallbackUsed &&
-        answer.scheduleOptions.length > 0 &&
+        (answer.informational || answer.scheduleOptions.length > 0) &&
         !answer.guardrailWarnings.some((warning) => blocked.has(warning.split(':', 1)[0]))
     );
 }
@@ -134,13 +135,13 @@ export function useConversation(account: string, student: boolean) {
         if (
             (!guestChat && !termId) ||
             !message ||
-            message.length > 2000 ||
+            message.length > MAX_TEXT ||
             (credits != null && (!Number.isInteger(credits) || credits < 1 || credits > 40))
         ) {
             setValidation(
                 !guestChat && !termId
                     ? 'Hãy chọn học kỳ.'
-                    : !message || message.length > 2000
+                    : !message || message.length > MAX_TEXT
                       ? 'Hãy nhập câu hỏi từ 1 đến 2.000 ký tự.'
                       : 'Số tín chỉ cần là số nguyên từ 1 đến 40.',
             );
@@ -150,6 +151,11 @@ export function useConversation(account: string, student: boolean) {
         setValidation('');
         setDraft('');
         const turn = { question: message };
+        const history = turns
+            .flatMap(({ question, answer }) =>
+                answer ? [{ question, answer: answer.summary.slice(0, MAX_TEXT) }] : [],
+            )
+            .slice(-HISTORY_TURNS);
         setTurns((previous) => [...previous, turn]);
         const finish = (reply: Partial<Turn>) => {
             setTurns((previous) => previous.map((item) => (item === turn ? { ...item, ...reply } : item)));
@@ -164,7 +170,10 @@ export function useConversation(account: string, student: boolean) {
                 return;
             }
             const answer = await tuat.ask(async (signal) => {
-                const result = await api.askAiAdvisor({ ...filters, termId, message }, signal);
+                const result = await api.askAiAdvisor(
+                    { ...filters, termId, message, ...(history.length && { history }) },
+                    signal,
+                );
                 if (
                     !result ||
                     result.termId !== termId ||

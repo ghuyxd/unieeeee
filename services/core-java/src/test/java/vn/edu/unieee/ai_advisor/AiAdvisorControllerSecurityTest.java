@@ -96,6 +96,7 @@ class AiAdvisorControllerSecurityTest {
             List.of(new ScheduleOptionResponse("Option A", "Fit", 3, 3, true, true, List.of(), List.of())),
             0,
             false,
+            false,
             List.of(),
             ScheduleSuggestionPostValidator.SEAT_AVAILABILITY_DISCLAIMER,
             Instant.parse("2026-08-01T10:00:00Z")

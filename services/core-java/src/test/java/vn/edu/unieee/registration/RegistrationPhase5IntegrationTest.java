@@ -28,6 +28,7 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.AssertablePublishedEvents;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -49,6 +50,7 @@ import vn.edu.unieee.catalog.dto.CreateCurriculumRequest;
 import vn.edu.unieee.catalog.dto.CreateMajorRequest;
 import vn.edu.unieee.catalog.dto.ScheduleSlotRequest;
 import vn.edu.unieee.catalog.dto.TransitionAcademicTermStatusRequest;
+import vn.edu.unieee.common.security.KeycloakJwtAuthenticationConverter;
 import vn.edu.unieee.registration.dto.CreateEnrollmentPolicyRequest;
 import vn.edu.unieee.registration.event.PolicySnapshotExportedEvent;
 import vn.edu.unieee.registration.event.RegistrationWindowStatusChangedEvent;
@@ -580,6 +582,58 @@ class RegistrationPhase5IntegrationTest {
             accountFacade.recordCourseResult(student.id(),
                 new RecordStudentCourseResultRequest(course.id(), term.id(), new BigDecimal("6"), "C"));
             mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$").isEmpty());
+        }
+    }
+
+    /** The advisor relies on this answer, so it must match what the enrollment rules would decide. */
+    @Test
+    void myEligibilityAppliesPrerequisiteGradeAndTuitionRules(@Autowired RegistrationFacade registration) {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        var term = catalogFacade.createTerm(new CreateAcademicTermRequest("EL-" + suffix, "Eligibility",
+            LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31)));
+        var basic = catalogFacade.createCourse(new CreateCourseRequest("EB-" + suffix, "Basic", 3, "CB"));
+        var advanced = catalogFacade.createCourse(new CreateCourseRequest("EA-" + suffix, "Advanced", 3, "CB"));
+        catalogFacade.addPrerequisite(advanced.id(), new AddCoursePrerequisiteRequest(basic.id(), "PREREQUISITE", "C"));
+        var section = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), advanced.id(), null, "EA-" + suffix, 0, 40,
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(20), "EL-" + suffix)),
+            List.of("CT"), List.of("CT11")));
+        catalogFacade.publishSection(section.id());
+        var faculty = catalogFacade.listFaculties().stream().filter(f -> "CT".equals(f.code())).findFirst().orElseThrow();
+        var major = catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), "EL" + suffix, "Major", 120));
+        var curriculum = catalogFacade.createCurriculum(new CreateCurriculumRequest(major.id(), "CT11", "CT11", 2026));
+        catalogFacade.addCourseToCurriculum(curriculum.id(), new AddCurriculumCourseRequest(basic.id(), (short) 1, true));
+        catalogFacade.addCourseToCurriculum(curriculum.id(), new AddCurriculumCourseRequest(advanced.id(), (short) 2, true));
+        var student = accountFacade.createStudent(new CreateStudentRequest("EL" + suffix, "EL", "el" + suffix + "@test.edu",
+            "CT11", "CT", major.code(), new BigDecimal("500000"), false, "Password123!", 2026));
+        var token = studentJwt(student.keycloakSub(), student.studentCode(), student.id());
+        SecurityContextHolder.getContext().setAuthentication(
+            new KeycloakJwtAuthenticationConverter().convert(token));
+        try {
+            // Without a policy every prerequisite must still be passed.
+            var planned = registration.getMyRegistrationEligibility(term.id());
+            assertThat(planned.holdCode()).isNull();
+            assertThat(planned.sections()).singleElement().satisfies(item -> {
+                assertThat(item.sectionId()).isEqualTo(section.id());
+                assertThat(item.action()).isEqualTo("REGISTER");
+                assertThat(item.prerequisitesMet()).isFalse();
+            });
+
+            var policy = registration.createEnrollmentPolicy(new CreateEnrollmentPolicyRequest(
+                term.id(), "ELIG", "Eligibility", 0, 24, null, null, true, true, BigDecimal.ZERO,
+                true, "D", false, true, "C", 1, true, true, (short) 0, Map.of()));
+            registration.activateEnrollmentPolicy(policy.id());
+            assertThat(registration.getMyRegistrationEligibility(term.id()).holdCode()).isEqualTo("TUITION_DEBT_EXCEEDED");
+
+            // A passing D is below the C this course asks for.
+            accountFacade.recordCourseResult(student.id(),
+                new RecordStudentCourseResultRequest(basic.id(), term.id(), new BigDecimal("5"), "D"));
+            assertThat(registration.getMyRegistrationEligibility(term.id()).registrableSectionIds()).isEmpty();
+            accountFacade.recordCourseResult(student.id(),
+                new RecordStudentCourseResultRequest(basic.id(), term.id(), new BigDecimal("7"), "B"));
+            assertThat(registration.getMyRegistrationEligibility(term.id()).registrableSectionIds()).containsExactly(section.id());
+        } finally {
+            SecurityContextHolder.clearContext();
         }
     }
 

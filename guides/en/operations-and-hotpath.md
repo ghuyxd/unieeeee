@@ -176,8 +176,10 @@ The `ai_advisor` module (`POST /api/v1/ai/advisor/chat`) operates in two modes c
 1. **Deterministic Fallback Mode (Default):**
    - With `SPRING_AI_CHAT_PROVIDER=none` and `OPENAI_API_KEY=disabled`, `core-java` starts without requiring any external LLM credentials.
    - Requests are answered using deterministic policy/bitmask-compliant schedule generation (`"fallbackUsed": true`), ensuring the advisor remains testable and reliable offline.
+   - Reads Vietnamese requests with or without diacritics: time of day, weekday, credits, and course code or name. Questions about GPA, remaining courses, prerequisites, tuition, and registration conditions are answered from stored records (`"informational": true`, no schedule options).
+   - Both modes only propose sections the student may register for with prerequisites met, as decided by `RegistrationFacade.getMyRegistrationEligibility`.
 2. **OpenAI-Compatible LLM Mode:**
-   - Set `SPRING_AI_CHAT_PROVIDER=openai` and provide `OPENAI_API_KEY` (optionally override `OPENAI_BASE_URL` for local/self-hosted OpenAI-compatible endpoints, `OPENAI_CHAT_MODEL=gpt-4o-mini`, `OPENAI_CHAT_TEMPERATURE=0.2`).
+   - Set `SPRING_AI_CHAT_PROVIDER=openai` and provide `OPENAI_API_KEY` (optionally override `OPENAI_BASE_URL` for any OpenAI-compatible server: the part before `/chat/completions`, usually ending in `/v1`, `OPENAI_CHAT_MODEL=gpt-4o-mini`, `OPENAI_CHAT_TEMPERATURE=0.2`).
    - Spring AI `2.0.3` invokes only **4 whitelisted Read-Only `@Tool` functions**:
      - `getMyAcademicSummary` (curriculum progress, GPA, passed/failed courses, financial clearance)
      - `getTermPolicySummary` (active term policy rules)

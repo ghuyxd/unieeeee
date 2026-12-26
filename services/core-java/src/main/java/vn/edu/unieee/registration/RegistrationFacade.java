@@ -12,6 +12,7 @@ import vn.edu.unieee.registration.dto.EnrollmentEventResponse;
 import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
 import vn.edu.unieee.registration.dto.EnrollmentResponse;
 import vn.edu.unieee.registration.dto.EvaluatePolicyRequest;
+import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 import vn.edu.unieee.registration.dto.PolicyEvaluationResponse;
 import vn.edu.unieee.registration.dto.PolicySnapshotResponse;
 import vn.edu.unieee.registration.dto.ReconciliationReportResponse;
@@ -36,6 +37,8 @@ public interface RegistrationFacade {
     EnrollmentResponse adminTransfer(AdminEnrollmentTransferRequest request);
 
     List<EnrollmentResponse> getStudentTimetable(UUID termId);
+
+    MyRegistrationEligibilityResponse getMyRegistrationEligibility(UUID termId);
 
     List<SectionRosterEntryResponse> getSectionRoster(Long sectionId);
 

@@ -1,5 +1,6 @@
 package vn.edu.unieee.ai_advisor.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -19,6 +20,18 @@ public record AiAdvisorChatRequest(
     List<@Min(value = 1, message = "dayOfWeek must be between 1 and 7")
         @Max(value = 7, message = "dayOfWeek must be between 1 and 7") Short> avoidDaysOfWeek,
     Boolean avoidMorningPeriods,
-    Boolean avoidEveningPeriods
+    Boolean avoidEveningPeriods,
+    @Size(max = 6, message = "history must not exceed 6 turns") List<@Valid @NotNull AiAdvisorTurn> history
 ) {
+    public AiAdvisorChatRequest(
+        UUID termId,
+        String message,
+        Integer targetCredits,
+        List<String> preferredCourseCodes,
+        List<Short> avoidDaysOfWeek,
+        Boolean avoidMorningPeriods,
+        Boolean avoidEveningPeriods
+    ) {
+        this(termId, message, targetCredits, preferredCourseCodes, avoidDaysOfWeek, avoidMorningPeriods, avoidEveningPeriods, null);
+    }
 }

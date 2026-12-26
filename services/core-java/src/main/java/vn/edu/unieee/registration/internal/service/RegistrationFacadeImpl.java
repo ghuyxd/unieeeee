@@ -15,6 +15,7 @@ import vn.edu.unieee.registration.dto.EnrollmentEventResponse;
 import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
 import vn.edu.unieee.registration.dto.EnrollmentResponse;
 import vn.edu.unieee.registration.dto.EvaluatePolicyRequest;
+import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 import vn.edu.unieee.registration.dto.PolicyEvaluationResponse;
 import vn.edu.unieee.registration.dto.PolicySnapshotResponse;
 import vn.edu.unieee.registration.dto.ReconciliationReportResponse;
@@ -34,6 +35,7 @@ import vn.edu.unieee.registration.internal.service.override.AdminEnrollmentOverr
 import vn.edu.unieee.registration.internal.service.policy.EnrollmentPolicyService;
 import vn.edu.unieee.registration.internal.service.policy.PolicySnapshotExporter;
 import vn.edu.unieee.registration.internal.service.query.EnrollmentQueryService;
+import vn.edu.unieee.registration.internal.service.query.StudentEligibilityService;
 import vn.edu.unieee.registration.internal.service.survey.WishSurveyCampaignService;
 import vn.edu.unieee.registration.internal.service.survey.WishSurveySubmissionService;
 import vn.edu.unieee.registration.internal.service.window.RegistrationWindowService;
@@ -44,6 +46,7 @@ public class RegistrationFacadeImpl implements RegistrationFacade {
 
     private final AdminEnrollmentOverrideService overrideService;
     private final EnrollmentQueryService queryService;
+    private final StudentEligibilityService eligibilityService;
     private final WishSurveyCampaignService surveyCampaignService;
     private final WishSurveySubmissionService surveySubmissionService;
     private final RegistrationWindowService windowService;
@@ -69,6 +72,11 @@ public class RegistrationFacadeImpl implements RegistrationFacade {
     @Override
     public List<EnrollmentResponse> getStudentTimetable(UUID termId) {
         return queryService.getStudentTimetable(termId);
+    }
+
+    @Override
+    public MyRegistrationEligibilityResponse getMyRegistrationEligibility(UUID termId) {
+        return eligibilityService.getMyEligibility(termId);
     }
 
     @Override

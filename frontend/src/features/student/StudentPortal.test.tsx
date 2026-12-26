@@ -709,12 +709,27 @@ describe('Student Portal', () => {
       if (url === '/api/v1/courses') return jsonResponse([]);
       if (url === '/api/v1/ai/advisor/chat' && init?.method === 'POST') {
         advisorPayload = JSON.parse(init.body as string);
+        if ((advisorPayload as { message: string }).message === 'GPA của em?') {
+          return jsonResponse({
+            termId: 'term-open',
+            summary: 'GPA của bạn là 2.90.',
+            recommendedCourseCodes: [],
+            filteredOutOptionCount: 0,
+            fallbackUsed: true,
+            informational: true,
+            guardrailWarnings: [],
+            disclaimer: '',
+            generatedAt: '2026-09-01T08:11:00Z',
+            scheduleOptions: [],
+          });
+        }
         return jsonResponse({
           termId: 'term-open',
           summary: 'Đề xuất 1 phương án tối ưu 15 tín chỉ không trùng tiết.',
           recommendedCourseCodes: ['CS201'],
           filteredOutOptionCount: 1,
           fallbackUsed: false,
+          informational: false,
           guardrailWarnings: ['Không tự động giữ chỗ qua AI.'],
           disclaimer: 'Phương án chỉ mang tính tham khảo.',
           generatedAt: '2026-09-01T08:10:00Z',
@@ -780,6 +795,11 @@ describe('Student Portal', () => {
     expect(screen.getByText('Đạt quy chế học kỳ')).toBeInTheDocument();
     expect(screen.getByText('Phương án chỉ mang tính tham khảo.')).toBeInTheDocument();
     expect(screen.getByText('Không tự động giữ chỗ qua AI.')).toBeInTheDocument();
+    expect(screen.getByText('CS201-01')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Nhắn tin với Tuất' }), 'GPA của em?');
+    await user.click(screen.getByRole('button', { name: /Nhờ Trợ lý AI gợi ý lịch/i }));
+    await screen.findByText('GPA của bạn là 2.90.');
     expect(screen.getByText('CS201-01')).toBeInTheDocument();
   });
 

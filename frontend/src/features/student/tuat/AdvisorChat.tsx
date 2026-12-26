@@ -5,7 +5,7 @@ import { TuatMascot } from '../../../../tuat-mascot/src';
 import { useConversationContext, warningText } from './conversation';
 import type { AiAdvisorChatRequest } from '../types';
 
-const starters = ['Gợi ý lịch học 15 tín chỉ', 'Ưu tiên các lớp buổi sáng', 'Tránh học cuối tuần'];
+const starters = ['Gợi ý lịch học 15 tín chỉ', 'Em còn thiếu môn nào?', 'Tránh học cuối tuần'];
 const labels = {
     idle: 'Mình là Tuất!',
     listening: 'Mình đang nghe',
@@ -143,7 +143,7 @@ export function AdvisorChat({ compact = false, showPortrait, filters, children }
                                     <strong>Chào bạn!</strong>
                                     {guest
                                         ? ' Mình là Tuất. Bạn có thể hỏi cách đăng ký hoặc nhập mã môn, tên môn để mình tra cứu.'
-                                        : ' Bạn muốn học bao nhiêu tín chỉ? Mình có thể tìm các lớp phù hợp với thời gian bạn rảnh.'}
+                                        : ' Mình có thể xếp lịch theo thời gian bạn rảnh, hoặc trả lời về GPA, môn còn thiếu, môn tiên quyết và học phí.'}
                                 </div>
                                 <div className="tuat-prompts">
                                     {(guest
@@ -184,7 +184,7 @@ export function AdvisorChat({ compact = false, showPortrait, filters, children }
                                 )}
                                 {answer && (
                                     <div className="tuat-reply">
-                                        {answer.fallbackUsed && (
+                                        {answer.fallbackUsed && !answer.informational && (
                                             <strong className="tuat-fallback">Gợi ý dự phòng</strong>
                                         )}
                                         <div>{answer.summary}</div>
@@ -207,18 +207,18 @@ export function AdvisorChat({ compact = false, showPortrait, filters, children }
                                                         ))}
                                                     </details>
                                                 ))}
-                                                {!answer.scheduleOptions.length && (
+                                                {!answer.informational && !answer.scheduleOptions.length && (
                                                     <div>Chưa tìm thấy tổ hợp lớp phù hợp.</div>
                                                 )}
                                                 {answer.guardrailWarnings.map((warning, i) => (
                                                     <div key={i}>{warningText(warning)}</div>
                                                 ))}
-                                                {index === turns.length - 1 && (
+                                                {!answer.informational && index === turns.length - 1 && (
                                                     <Link to="/student/advisor">
                                                         Xem chi tiết lịch học <ArrowUpRight size={14} />
                                                     </Link>
                                                 )}
-                                                <small>{answer.disclaimer}</small>
+                                                {!answer.informational && <small>{answer.disclaimer}</small>}
                                             </>
                                         )}
                                     </div>
@@ -227,7 +227,7 @@ export function AdvisorChat({ compact = false, showPortrait, filters, children }
                         ))}
                         {tuat.pending && (
                             <div className="tuat-reply" role="status">
-                                {guest ? 'Tuất đang tra cứu…' : 'Tuất đang phân tích lịch học…'}
+                                {guest ? 'Tuất đang tra cứu…' : 'Tuất đang tìm câu trả lời…'}
                             </div>
                         )}
                     </div>

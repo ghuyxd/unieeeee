@@ -78,7 +78,7 @@ public class ScheduleSuggestionPostValidator {
             }
             if (option == null || option.sectionIds() == null || option.sectionIds().isEmpty()) {
                 filteredOutCount++;
-                warnings.add("FILTERED_EMPTY_SCHEDULE_OPTION: Removed empty option proposed by model.");
+                warnings.add("FILTERED_EMPTY_SCHEDULE_OPTION: Đã bỏ phương án không có lớp học.");
                 continue;
             }
 
@@ -96,7 +96,7 @@ public class ScheduleSuggestionPostValidator {
             }
             if (invalidSectionFound) {
                 filteredOutCount++;
-                warnings.add("FILTERED_INVALID_OR_CLOSED_SECTION: Removed option referencing non-open or unknown section.");
+                warnings.add("FILTERED_INVALID_OR_CLOSED_SECTION: Đã bỏ phương án có lớp không mở hoặc bạn chưa được phép đăng ký.");
                 continue;
             }
 
@@ -107,9 +107,9 @@ public class ScheduleSuggestionPostValidator {
             if (!checkResult.conflictFree()) {
                 filteredOutCount++;
                 warnings.add(
-                    "FILTERED_CONFLICTING_SCHEDULE_OPTION: Removed option '"
+                    "FILTERED_CONFLICTING_SCHEDULE_OPTION: Đã bỏ phương án '"
                         + safeLabel(option.optionLabel(), validOptions.size() + 1)
-                        + "' due to schedule bitmask or duplicate course conflict."
+                        + "' vì trùng lịch hoặc trùng học phần."
                 );
                 continue;
             }
@@ -174,9 +174,9 @@ public class ScheduleSuggestionPostValidator {
                 effectiveMax = Math.max(effectiveMax, activePolicy.maxCreditsWithBonus());
             }
             if (totalCredits > effectiveMax) {
-                notes.add("Projected credits (" + totalCredits + ") exceed max allowed credits (" + effectiveMax + ").");
+                notes.add("Tổng " + totalCredits + " tín chỉ, vượt mức tối đa " + effectiveMax + " tín chỉ.");
             } else if (totalCredits < activePolicy.minCredits()) {
-                notes.add("Projected credits (" + totalCredits + ") are below minimum credits (" + activePolicy.minCredits() + ").");
+                notes.add("Tổng " + totalCredits + " tín chỉ, chưa đủ mức tối thiểu " + activePolicy.minCredits() + " tín chỉ.");
             }
         }
 
@@ -197,8 +197,8 @@ public class ScheduleSuggestionPostValidator {
                         || existingCourseIds.contains(prereq.requiredCourseId())));
                     if (!satisfied) {
                         notes.add(
-                            "Missing " + prereq.relationType().toLowerCase() + " "
-                                + prereq.requiredCourseCode() + " for course " + section.courseCode() + "."
+                            "Môn " + section.courseCode() + " cần " + (isCorequisite ? "học song hành " : "đạt trước ")
+                                + prereq.requiredCourseCode() + "."
                         );
                     }
                 }
@@ -208,6 +208,6 @@ public class ScheduleSuggestionPostValidator {
     }
 
     private static String safeLabel(String label, int index) {
-        return (label == null || label.isBlank()) ? "Option " + index : label.trim();
+        return (label == null || label.isBlank()) ? "Phương án " + index : label.trim();
     }
 }

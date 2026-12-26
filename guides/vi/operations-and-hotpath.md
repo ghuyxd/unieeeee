@@ -176,8 +176,10 @@ Module `ai_advisor` (`POST /api/v1/ai/advisor/chat`) hỗ trợ hai chế độ 
 1. **Chế độ Fallback Xác định (Mặc định):**
    - Với `SPRING_AI_CHAT_PROVIDER=none` và `OPENAI_API_KEY=disabled`, `core-java` hoạt động ngay không cần API key bên ngoài.
    - Yêu cầu được giải bằng thuật toán xếp lịch xác định tuân thủ quy chế & Bitmask (`"fallbackUsed": true`), đảm bảo luôn sẵn sàng khi chạy offline hoặc khi LLM gặp sự cố.
+   - Hiểu yêu cầu tiếng Việt có dấu hoặc không dấu: buổi, thứ, số tín chỉ, mã hoặc tên môn. Câu hỏi về GPA, môn còn thiếu, môn tiên quyết, học phí và điều kiện đăng ký được trả lời từ dữ liệu hệ thống (`"informational": true`, không kèm phương án lịch).
+   - Cả hai chế độ chỉ xếp lớp sinh viên được phép đăng ký và đủ tiên quyết, theo `RegistrationFacade.getMyRegistrationEligibility`.
 2. **Chế độ Kết nối LLM chuẩn OpenAI:**
-   - Đặt `SPRING_AI_CHAT_PROVIDER=openai` và cung cấp `OPENAI_API_KEY` (tùy chọn `OPENAI_BASE_URL` cho endpoint tương thích OpenAI tự host, `OPENAI_CHAT_MODEL=gpt-4o-mini`, `OPENAI_CHAT_TEMPERATURE=0.2`).
+   - Đặt `SPRING_AI_CHAT_PROVIDER=openai` và cung cấp `OPENAI_API_KEY` (tùy chọn `OPENAI_BASE_URL` cho máy chủ tương thích OpenAI, là phần đứng trước `/chat/completions`, thường kết thúc bằng `/v1`, `OPENAI_CHAT_MODEL=gpt-4o-mini`, `OPENAI_CHAT_TEMPERATURE=0.2`).
    - Spring AI `2.0.3` chỉ được cấp đúng **4 `@Tool` chỉ đọc (Read-Only)**:
      - `getMyAcademicSummary` (tiến độ CTK, GPA, môn đã qua/rớt, tình trạng học phí)
      - `getTermPolicySummary` (quy chế đang áp dụng của học kỳ)

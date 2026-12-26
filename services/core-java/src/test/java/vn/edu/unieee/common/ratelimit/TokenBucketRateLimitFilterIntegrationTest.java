@@ -173,7 +173,7 @@ class TokenBucketRateLimitFilterIntegrationTest {
         // Student 1's AI bucket is separate from general_api (capacity=1)
         UUID termId = UUID.randomUUID();
         doReturn(new AiAdvisorScheduleSuggestionResponse(
-            termId, "ok", List.of(), List.of(), 0, true, List.of(), "disclaimer", Instant.now()
+            termId, "ok", List.of(), List.of(), 0, true, false, List.of(), "disclaimer", Instant.now()
         )).when(aiAdvisorFacade).advise(any());
         String aiBody = "{\"termId\":\"" + termId + "\",\"message\":\"Suggest schedule\"}";
 
