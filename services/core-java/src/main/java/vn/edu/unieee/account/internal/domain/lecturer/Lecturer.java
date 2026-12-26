@@ -8,11 +8,13 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 import vn.edu.unieee.account.internal.exception.AccountStateException;
 import vn.edu.unieee.common.domain.UuidBaseEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "account", name = "lecturers")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Lecturer extends UuidBaseEntity {
@@ -34,6 +36,14 @@ public class Lecturer extends UuidBaseEntity {
 
     @Column(name = "academic_title", length = 64)
     private String academicTitle;
+
+    @Column(nullable = false)
+    private boolean visiting;
+
+    public void updateDisplay(String title, boolean visiting) {
+        this.academicTitle = title == null || title.isBlank() ? null : title.trim();
+        this.visiting = visiting;
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)

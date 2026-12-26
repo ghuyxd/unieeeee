@@ -198,6 +198,10 @@ fn build_test_dataset(
     };
 
     PreloadDataset {
+        access: enrollment_engine::core::SectionAccess {
+            exceptions: student_ids.iter().map(|sid| (*sid, section_id)).collect(),
+            ..Default::default()
+        },
         term_id,
         term_code: term_code.to_owned(),
         checkpoint_seq: 0,

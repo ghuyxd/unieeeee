@@ -21,6 +21,8 @@ export interface ScheduleSlotRequest {
 }
 
 export interface CreateCourseSectionRequest {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   termId: string;
   courseId: string;
   lecturerId: string | null;
@@ -31,10 +33,13 @@ export interface CreateCourseSectionRequest {
 }
 
 export interface UpdateCourseSectionRequest {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   lecturerId: string | null;
   minCapacity: number;
   maxCapacity: number;
   scheduleSlots?: ScheduleSlotRequest[];
+  unassignLecturer?: boolean;
 }
 
 export interface CancelCourseSectionRequest {
@@ -60,6 +65,7 @@ export interface LecturerProfileResponse {
   email: string;
   departmentCode: string;
   academicTitle: string | null;
+  visiting?: boolean;
   status: LecturerStatus;
 }
 
@@ -69,6 +75,7 @@ export interface CreateLecturerRequest {
   email: string;
   departmentCode: string;
   academicTitle?: string | null;
+  visiting: boolean;
   initialPassword: string;
 }
 
@@ -95,6 +102,7 @@ export interface StudentProfileResponse {
 }
 
 export interface CreateStudentRequest {
+  admissionYear: number;
   studentCode: string;
   fullName: string;
   email: string;

@@ -13,7 +13,7 @@ pub use models::{
     ActiveEnrollment, BootstrapOptions, BootstrapReport, BootstrapSourceKind,
     CoursePrerequisiteEdge, DeltaOutcome, EngineError, EngineReadiness, EngineRuntimeOptions,
     EnrollmentAccepted, EventStatusRecord, NodeRole, PreloadDataset, PreloadSummarySnapshot,
-    PromoteReport, ReplayEventRecord, RevertOutcome, SectionMeta, SectionSeatView,
+    PromoteReport, ReplayEventRecord, RevertOutcome, SectionAccess, SectionMeta, SectionSeatView,
     StudentCourseAttempt, StudentEnrollmentItemView, StudentEnrollmentsView, StudentState,
     SweepReport,
 };

@@ -9,7 +9,7 @@ export interface DemoAccount {
   scenarioVi: string;
 }
 
-export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
+export const DEMO_ACCOUNTS: readonly DemoAccount[] = import.meta.env.PROD ? [] : [
   {
     username: 'admin01',
     password: 'Admin@123',

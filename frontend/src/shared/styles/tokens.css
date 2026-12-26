@@ -1,19 +1,20 @@
 :root {
-  /* Color Palette — "Sổ cái Học vụ & Bảng điều phối Tín chỉ" */
-  --bg-canvas: #F5F7FA;
+  --orange: #f47528;
+  --font-serif: 'Lora Variable', Georgia, serif;
+  --bg-canvas: #FAF8F6;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF2F6;
+  --bg-subtle: #F8F3EE;
 
-  --ink-primary: #0F2942;
-  --ink-secondary: #475569;
-  --ink-muted: #64748B;
+  --ink-primary: #282323;
+  --ink-secondary: #595151;
+  --ink-muted: #726967;
 
-  --border-hairline: #CBD5E1;
-  --border-strong: #94A3B8;
+  --border-hairline: #E4DCD6;
+  --border-strong: #AE9D96;
 
-  --accent-primary: #1D4ED8;
-  --accent-primary-hover: #1E40AF;
-  --accent-primary-soft: #DBEAFE;
+  --accent-primary: #991D2A;
+  --accent-primary-hover: #7A1120;
+  --accent-primary-soft: #FCEAE6;
 
   --signal-confirmed-ink: #0F766E;
   --signal-confirmed-bg: #CCFBF1;
@@ -23,7 +24,7 @@
   --signal-danger-bg: #FEE2E2;
 
   /* Typography */
-  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   /* Radii & Spacing */
@@ -39,7 +40,7 @@
   --space-8: 2rem;
 
   /* Layout */
-  --topbar-height: 56px;
+  --topbar-height: 81px;
   --sidebar-width: 232px;
   --workspace-max-width: 1380px;
 }

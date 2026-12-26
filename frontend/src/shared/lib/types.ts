@@ -89,6 +89,8 @@ export interface CourseSectionSummaryResponse {
   courseName: string;
   credits: number;
   lecturerId: string | null;
+  lecturerDisplayName?: string | null;
+  schedules?: ScheduleSlotResponse[];
   sectionCode: string;
   minCapacity: number;
   maxCapacity: number;
@@ -98,6 +100,8 @@ export interface CourseSectionSummaryResponse {
 }
 
 export interface CourseSectionDetailResponse extends CourseSectionSummaryResponse {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   scheduleBitmaskHex: string;
   cancelReason: string | null;
   schedules: ScheduleSlotResponse[];

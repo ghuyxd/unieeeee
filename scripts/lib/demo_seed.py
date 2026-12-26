@@ -18,6 +18,10 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+# KMA cohort codes are <faculty><intake number>; CT intake 11 is admitted in 2026.
+DEMO_ADMISSION_YEAR = 2023
+DEMO_COHORT = "CT08"
+
 ALL_WEEKS = "1" * 20
 ACTIVE_DEMO_TERM_CODE = "2026-FALL"
 HIST_DEMO_TERM_CODE = "2026-SPRING"
@@ -192,7 +196,12 @@ def ensure_major(
 
 
 def ensure_curriculum(
-    client: ApiClient, token: str, major_id: str, cohort_code: str, name: str
+    client: ApiClient,
+    token: str,
+    major_id: str,
+    cohort_code: str,
+    name: str,
+    admission_year: int,
 ) -> dict[str, Any]:
     status, body, _ = client.request(
         "GET",
@@ -205,7 +214,12 @@ def ensure_curriculum(
         "POST",
         "/api/v1/academic/curricula",
         token=token,
-        json_body={"majorId": major_id, "cohortCode": cohort_code, "name": name},
+        json_body={
+            "majorId": major_id,
+            "cohortCode": cohort_code,
+            "admissionYear": admission_year,
+            "name": name,
+        },
     )
 
 
@@ -346,6 +360,7 @@ def ensure_student(
     major_code: str,
     debt: str,
     password: str,
+    admission_year: int = DEMO_ADMISSION_YEAR,
 ) -> dict[str, Any]:
     students = client.expect_ok("GET", "/api/v1/admin/students", token=token)
     for item in students:
@@ -361,6 +376,7 @@ def ensure_student(
             "fullName": full_name,
             "email": email,
             "cohortCode": cohort_code,
+            "admissionYear": admission_year,
             "facultyCode": faculty_code,
             "majorCode": major_code,
             "initialTuitionDebt": debt,
@@ -503,8 +519,8 @@ def ensure_demo_window(client: ApiClient, token: str, term_id: str) -> dict[str,
         token=token,
         json_body={
             "termId": term_id,
-            "name": "Demo Wave 1 - All K2023",
-            "allowedCohorts": ["K2023"],
+            "name": f"Demo Wave 1 - All {DEMO_COHORT}",
+            "allowedCohorts": [DEMO_COHORT],
             "allowedFaculties": [],
             "allowedActions": ["REGISTER", "DROP", "RETAKE", "IMPROVE"],
             "startAt": utc_iso(-1),
@@ -526,7 +542,7 @@ def ensure_open_survey(client: ApiClient, token: str, term_id: str) -> dict[str,
                 "termId": term_id,
                 "title": title,
                 "description": "Pre-registration demand survey (does not reserve seats).",
-                "allowedCohorts": ["K2023"],
+                "allowedCohorts": [DEMO_COHORT],
                 "openAt": utc_iso(-1),
                 "closeAt": utc_iso(168),
             },
@@ -591,8 +607,8 @@ def main() -> int:
         )
 
     # 2. Faculties, Majors & Curricula
-    fit = ensure_faculty(client, admin_token, "FIT", "Faculty of Information Technology")
-    ensure_faculty(client, admin_token, "FMAT", "Faculty of Mathematics and Statistics")
+    # KMA faculties (CT/AT/DT admit students, CB only teaches) are seeded by Flyway V006.
+    fit = ensure_faculty(client, admin_token, "CT", "Công nghệ thông tin")
     cs_major = ensure_major(
         client, admin_token, fit["id"], "CS", "Computer Science", total_credits=130
     )
@@ -600,27 +616,34 @@ def main() -> int:
         client, admin_token, fit["id"], "SE", "Software Engineering", total_credits=130
     )
     cs_curriculum = ensure_curriculum(
-        client, admin_token, cs_major["id"], "K2023", "Computer Science K2023"
+        client, admin_token, cs_major["id"], DEMO_COHORT, f"Computer Science {DEMO_COHORT}", DEMO_ADMISSION_YEAR
     )
-    ensure_curriculum(client, admin_token, se_major["id"], "K2023", "Software Engineering K2023")
+    ensure_curriculum(
+        client,
+        admin_token,
+        se_major["id"],
+        DEMO_COHORT,
+        f"Software Engineering {DEMO_COHORT}",
+        DEMO_ADMISSION_YEAR,
+    )
 
     # 3. Courses & Prerequisites
-    c_cs101 = ensure_course(client, admin_token, "CS101", "Introduction to Programming", 3, "FIT")
+    c_cs101 = ensure_course(client, admin_token, "CS101", "Introduction to Programming", 3, "CT")
     c_math101 = ensure_course(
-        client, admin_token, "MATH101", "Calculus & Linear Algebra", 3, "FMAT"
+        client, admin_token, "MATH101", "Calculus & Linear Algebra", 3, "CB"
     )
     c_cs201 = ensure_course(
-        client, admin_token, "CS201", "Data Structures & Algorithms", 4, "FIT"
+        client, admin_token, "CS201", "Data Structures & Algorithms", 4, "CT"
     )
-    c_cs202 = ensure_course(client, admin_token, "CS202", "Database Systems", 3, "FIT")
-    c_cs203 = ensure_course(client, admin_token, "CS203", "Operating Systems", 3, "FIT")
-    c_cs204 = ensure_course(client, admin_token, "CS204", "Computer Networks", 3, "FIT")
-    c_se201 = ensure_course(client, admin_token, "SE201", "Software Engineering", 3, "FIT")
-    c_cs301 = ensure_course(client, admin_token, "CS301", "Artificial Intelligence", 3, "FIT")
+    c_cs202 = ensure_course(client, admin_token, "CS202", "Database Systems", 3, "CT")
+    c_cs203 = ensure_course(client, admin_token, "CS203", "Operating Systems", 3, "CT")
+    c_cs204 = ensure_course(client, admin_token, "CS204", "Computer Networks", 3, "CT")
+    c_se201 = ensure_course(client, admin_token, "SE201", "Software Engineering", 3, "CT")
+    c_cs301 = ensure_course(client, admin_token, "CS301", "Artificial Intelligence", 3, "CT")
     c_math201 = ensure_course(
-        client, admin_token, "MATH201", "Probability & Statistics", 3, "FMAT"
+        client, admin_token, "MATH201", "Probability & Statistics", 3, "CB"
     )
-    c_eng201 = ensure_course(client, admin_token, "ENG201", "Technical English", 2, "FIT")
+    c_eng201 = ensure_course(client, admin_token, "ENG201", "Technical English", 2, "CT")
 
     ensure_prerequisite(client, admin_token, c_cs201["id"], c_cs101["id"], "PREREQUISITE", "D")
     ensure_prerequisite(client, admin_token, c_cs202["id"], c_cs101["id"], "PREREQUISITE", "D")
@@ -657,7 +680,7 @@ def main() -> int:
         code="gv.demo01",
         full_name="Dr. Nguyen Minh Tuan",
         email="gv.demo01@unieee.edu.vn",
-        department_code="FIT",
+        department_code="CT",
         academic_title="PhD",
         password="Lecturer@123",
     )
@@ -669,7 +692,7 @@ def main() -> int:
         code="gv.demo02",
         full_name="Assoc. Prof. Tran Thu Ha",
         email="gv.demo02@unieee.edu.vn",
-        department_code="FIT",
+        department_code="CT",
         academic_title="Assoc. Prof.",
         password="Lecturer@123",
     )
@@ -682,8 +705,8 @@ def main() -> int:
         code="sv.demo01",
         full_name="Nguyen Van An",
         email="sv.demo01@unieee.edu.vn",
-        cohort_code="K2023",
-        faculty_code="FIT",
+        cohort_code=DEMO_COHORT,
+        faculty_code="CT",
         major_code="CS",
         debt="0.00",
         password="Student@123",
@@ -696,8 +719,8 @@ def main() -> int:
         code="sv.demo02",
         full_name="Tran Thi Binh",
         email="sv.demo02@unieee.edu.vn",
-        cohort_code="K2023",
-        faculty_code="FIT",
+        cohort_code=DEMO_COHORT,
+        faculty_code="CT",
         major_code="CS",
         debt="0.00",
         password="Student@123",
@@ -710,8 +733,8 @@ def main() -> int:
         code="sv.demo03",
         full_name="Le Quoc Cuong",
         email="sv.demo03@unieee.edu.vn",
-        cohort_code="K2023",
-        faculty_code="FIT",
+        cohort_code=DEMO_COHORT,
+        faculty_code="CT",
         major_code="CS",
         debt="4500000.00",
         password="Student@123",

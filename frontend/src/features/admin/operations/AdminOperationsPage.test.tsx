@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SectionExceptions } from './components/SectionExceptions';
 import AdminOperationsPage from '@/features/admin/operations/AdminOperationsPage';
 import { AuthProvider, SESSION_STORAGE_KEY } from '@/shared/auth/AuthContext';
 import type { AuthSession } from '@/shared/auth/types';
@@ -204,6 +205,92 @@ describe('AdminOperationsPage', () => {
     sessionStorage.clear();
   });
 
+  it('plans a curriculum semester, previews, schedules, publishes and finalizes in the selected term', async () => {
+    const user = userEvent.setup();
+    let planned = false;
+    let scheduled = false;
+    let opened = false;
+    let finalized = false;
+    const item = {
+      id: 'item-1', curriculumId: 'curr-1', curriculumName: 'CNTT', faculty: 'CT', major: 'SE',
+      cohort: 'CT11', semester: 2, credits: 4, courseId: 'course-1', name: 'Giải tích', code: 'GT', mandatory: true,
+    };
+    const base = '/api/v1/admin/term-plans/term-plan';
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/academic/terms') return jsonResponse([TERMS[0], {
+        ...TERMS[1], status: finalized ? 'SECTION_FINALIZED' : 'PLANNING',
+      }]);
+      if (url === '/api/v1/courses') return jsonResponse(COURSES);
+      if (url === '/api/v1/admin/lecturers') return jsonResponse(LECTURERS);
+      if (url === '/api/v1/admin/students' || url.startsWith('/api/v1/admin/surveys?')) return jsonResponse([]);
+      if (url === '/api/v1/sections?termId=term-plan') return jsonResponse(scheduled ? [{
+        ...INITIAL_SECTIONS[0], termId: 'term-plan', courseName: 'Giải tích', sectionCode: '2026-2-GT-01',
+        status: opened ? 'OPEN' : 'DRAFT', lecturerId: null,
+      }] : []);
+      if (url === base) return jsonResponse({
+        items: [{ ...item, planned, sectionIds: scheduled ? [101] : [] }], windows: 0, activePolicy: false,
+      });
+      expect(init?.method).toBe('POST');
+      const body = init?.body && JSON.parse(String(init.body));
+      if (url === base + '/courses') {
+        expect(body.itemIds).toEqual(['item-1']);
+        planned = true;
+      } else if (url === base + '/drafts') {
+        expect(body.drafts[0]).toMatchObject({
+          itemIds: ['item-1'], code: '2026-2-GT-01', capacity: 50, lecturerId: null,
+          slots: [
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3, weeksMask: '0' + '1'.repeat(14) + '00000' },
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 3, periodCount: 3, weeksMask: '01' + '0'.repeat(18) },
+          ],
+        });
+        scheduled = true;
+        return jsonResponse([101], 201);
+      } else if (url === base + '/publish') {
+        expect(body.sectionIds).toEqual([101]);
+        opened = true;
+      } else if (url === base + '/finalize') {
+        finalized = true;
+      } else throw new Error(url);
+      return new Response(null, { status: 204 });
+    }));
+    renderPage('/admin/operations?tab=plan&term=term-plan');
+    await user.click(await screen.findByRole('button', { name: 'Chọn cả kỳ' }));
+    await user.click(screen.getByRole('button', { name: /Thêm 1 môn vào kỳ/ }));
+    await user.click(await screen.findByRole('button', { name: 'Chọn môn chưa có lớp' }));
+    await user.click(screen.getByRole('button', { name: 'Xếp lịch đã chọn' }));
+    await user.type(screen.getByLabelText('Phòng có thể sử dụng'), 'A101, B301');
+    await user.click(screen.getByRole('button', { name: 'Gợi ý xếp lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: /Xếp lịch theo ngày/ }));
+    fireEvent.click(screen.getByRole('button', { name: '20/01/2027' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu 1 lớp nháp' }));
+    await user.click(await screen.findByRole('button', { name: 'Chọn hết lớp nháp' }));
+    expect(screen.queryByRole('button', { name: 'Chốt danh sách lớp' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mở 1 lớp cho sinh viên' }));
+    await user.click(await screen.findByRole('button', { name: 'Chốt danh sách lớp' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chốt' }));
+    await screen.findByText('Đã chốt lớp cho 2026-2.');
+    expect(screen.getByRole('link', { name: 'Tạo đợt đăng ký' })).toHaveAttribute('href', '/admin/enrollment?term=term-plan&tab=windows');
+    expect(finalized).toBe(true);
+  });
+
+  it('grants and revokes access to one section by student code', async () => {
+    const user = userEvent.setup();
+    const grant = { studentId: 's2', studentCode: 'CT1002', fullName: 'Trần Anh', reason: 'Học bổ sung' };
+    const request = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(grant).mockResolvedValueOnce(undefined);
+    render(<SectionExceptions api={{ request }} sectionId={101} />);
+    await user.type(screen.getByLabelText('Mã sinh viên'), grant.studentCode);
+    await user.type(screen.getByLabelText('Lý do cấp ngoại lệ'), grant.reason);
+    await user.click(screen.getByRole('button', { name: 'Cấp ngoại lệ' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/admin/sections/101/exceptions', {
+      method: 'PUT', body: { studentCode: grant.studentCode, reason: grant.reason },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Thu hồi ngoại lệ của CT1002' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/admin/sections/101/exceptions/s2', { method: 'DELETE' });
+    await screen.findByText(/Đã thu hồi ngoại lệ của CT1002/);
+    expect(screen.queryByText('CT1002 · Trần Anh')).not.toBeInTheDocument();
+  });
+
   it('supports section create, edit, publish, cancel (with required reason), and roster + WeeklyTimetableGrid inspection', async () => {
     const user = userEvent.setup();
     const sectionsStore = INITIAL_SECTIONS.map((s) => ({ ...s, schedules: [...s.schedules] }));
@@ -223,10 +310,13 @@ describe('AdminOperationsPage', () => {
         return jsonResponse(INITIAL_SURVEYS);
       }
 
+      if (url.endsWith('/exceptions') && method === 'GET') return jsonResponse([]);
       if (url === '/api/v1/sections' && method === 'POST') {
         const body = JSON.parse(String(init?.body));
         const created = {
           id: 102,
+          allowedFaculties: body.allowedFaculties,
+          allowedCohorts: body.allowedCohorts,
           termId: body.termId,
           courseId: body.courseId,
           courseCode: 'CS201',
@@ -308,6 +398,9 @@ describe('AdminOperationsPage', () => {
     const createForm = screen.getByRole('form', { name: 'Biểu mẫu tạo lớp học phần' });
 
     await user.type(within(createForm).getByLabelText('Mã lớp học phần'), 'CS201-02');
+    for (const name of ['CT', 'AT', 'CT11', 'AT25']) {
+      fireEvent.click(within(createForm).getByText(name));
+    }
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'B1-202');
 
     // Toggle week 16 chip on, then apply preset Tuần 1–20
@@ -347,6 +440,8 @@ describe('AdminOperationsPage', () => {
     const editForm = await screen.findByRole('form', {
       name: 'Biểu mẫu chỉnh sửa lớp CS201-02',
     });
+    expect(within(editForm).getByLabelText('Khoa được phép')).toHaveValue('CT, AT');
+    expect(within(editForm).getByLabelText('Khóa được phép')).toHaveValue('CT11, AT25');
     const maxCapInput = within(editForm).getByLabelText('Sĩ số tối đa');
     await user.clear(maxCapInput);
     await user.type(maxCapInput, '65');
@@ -407,6 +502,9 @@ describe('AdminOperationsPage', () => {
       if (url === '/api/v1/sections?termId=term-open') return jsonResponse(INITIAL_SECTIONS);
       if (url === '/api/v1/admin/surveys?termId=term-open') return jsonResponse(INITIAL_SURVEYS);
 
+      if (url === '/api/v1/academic/majors') return jsonResponse([
+        {id:'major1',code:'SE',name:'Kỹ thuật phần mềm',active:true,facultyCode:'CT'},
+      ]);
       if (url === '/api/v1/admin/students' && method === 'POST') {
         const body = JSON.parse(String(init?.body));
         const created = {
@@ -492,6 +590,7 @@ describe('AdminOperationsPage', () => {
           fullName: body.fullName,
           email: body.email,
           departmentCode: body.departmentCode,
+          visiting: body.visiting,
           academicTitle: body.academicTitle ?? null,
           status: 'ACTIVE',
         };
@@ -501,6 +600,12 @@ describe('AdminOperationsPage', () => {
 
       if (url === '/api/v1/admin/lecturers/lec-2' && method === 'GET') {
         return jsonResponse(lecturersStore.find((l) => l.id === 'lec-2'));
+      }
+
+      if (url === '/api/v1/admin/lecturers/lec-2/display' && method === 'PATCH') {
+        const target = lecturersStore.find((l) => l.id === 'lec-2')!;
+        Object.assign(target, JSON.parse(String(init?.body)));
+        return jsonResponse(target);
       }
 
       if (url === '/api/v1/admin/lecturers/lec-2/status' && method === 'PATCH') {
@@ -521,6 +626,8 @@ describe('AdminOperationsPage', () => {
     // Create student
     await user.click(screen.getByRole('button', { name: 'Cấp tài khoản sinh viên' }));
     const stuForm = screen.getByRole('form', { name: 'Biểu mẫu cấp tài khoản sinh viên' });
+    expect(within(stuForm).getByText('CT11')).toBeInTheDocument();
+    expect(within(stuForm).queryByText(/CB — Cơ bản/)).not.toBeInTheDocument();
     await user.type(within(stuForm).getByLabelText('Mã sinh viên'), '20260009');
     await user.type(within(stuForm).getByLabelText('Họ và tên sinh viên'), 'Lê Thị Hoa');
     await user.type(within(stuForm).getByLabelText('Email sinh viên'), 'sv09@unieee.edu.vn');
@@ -566,6 +673,9 @@ describe('AdminOperationsPage', () => {
     const lecForm = screen.getByRole('form', { name: 'Biểu mẫu cấp tài khoản giảng viên' });
     await user.type(within(lecForm).getByLabelText('Mã giảng viên'), 'GV002');
     await user.type(within(lecForm).getByLabelText('Họ và tên giảng viên'), 'Trần Văn Bình');
+    await user.selectOptions(within(lecForm).getByLabelText('Loại giảng viên'), 'guest');
+    await user.type(within(lecForm).getByLabelText('Học hàm / Học vị'), 'TS.');
+    expect(within(lecForm).getByText('GVM TS. Trần Văn Bình')).toBeInTheDocument();
     await user.type(within(lecForm).getByLabelText('Email công vụ'), 'gv002@unieee.edu.vn');
     await user.type(
       within(lecForm).getByLabelText('Mật khẩu khởi tạo (tối thiểu 8 ký tự)'),
@@ -573,6 +683,12 @@ describe('AdminOperationsPage', () => {
     );
     await user.click(within(lecForm).getByRole('button', { name: 'Tạo tài khoản giảng viên' }));
     await screen.findByText('Đã cấp tài khoản giảng viên GV002 (Trần Văn Bình).');
+    expect(lecturersStore.at(-1)).toMatchObject({ visiting: true, academicTitle: 'TS.' });
+    const display = within(await screen.findByRole('form', { name: 'Tên giảng viên trên lịch học' }));
+    await user.selectOptions(display.getByLabelText('Loại giảng viên'), 'staff');
+    await user.click(display.getByRole('button', { name: 'Lưu thông tin hiển thị' }));
+    await screen.findByText('Đã cập nhật tên trên lịch học thành TS. Trần Văn Bình.');
+    expect(lecturersStore.at(-1)).toMatchObject({ visiting: false });
 
     const lecStatusForm = await screen.findByRole('form', {
       name: 'Cập nhật trạng thái giảng viên',
@@ -747,6 +863,10 @@ describe('AdminOperationsPage', () => {
     const createForm = screen.getByRole('form', { name: 'Biểu mẫu tạo lớp học phần' });
     await user.type(within(createForm).getByLabelText('Mã lớp học phần'), 'CS201-99');
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'H1-301');
+    expect(within(createForm).getByText('Phòng đã dành cho lớp CS201-01')).toBeInTheDocument();
+    await user.click(within(createForm).getByRole('button', { name: 'Thứ 2 · tiết 4–6' }));
+    expect(within(createForm).getByLabelText('Tiết bắt đầu khung giờ 1')).toHaveValue('4');
+    expect(within(createForm).getByLabelText('Tiết kết thúc khung giờ 1')).toHaveValue('6');
     await user.click(within(createForm).getByRole('button', { name: 'Lưu lớp học phần' }));
 
     await waitFor(() => {

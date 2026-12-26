@@ -22,6 +22,10 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.type.SqlTypes;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.catalog.internal.domain.course.Course;
 import vn.edu.unieee.catalog.internal.exception.CapacityBelowEnrolledException;
 import vn.edu.unieee.catalog.internal.exception.InvalidSectionStateException;
@@ -30,6 +34,7 @@ import vn.edu.unieee.common.domain.BaseAuditableEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "catalog", name = "course_sections")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CourseSection extends BaseAuditableEntity {
@@ -48,6 +53,10 @@ public class CourseSection extends BaseAuditableEntity {
 
     @Column(name = "lecturer_id")
     private UUID lecturerId;
+
+    @org.hibernate.annotations.Generated(event = {org.hibernate.generator.EventType.INSERT, org.hibernate.generator.EventType.UPDATE})
+    @org.hibernate.annotations.Formula("catalog.lecturer_display_name(lecturer_id)")
+    private String lecturerDisplayName;
 
     @Column(name = "section_code", nullable = false, unique = true, length = 64)
     private String sectionCode;
@@ -70,6 +79,23 @@ public class CourseSection extends BaseAuditableEntity {
 
     @Column(name = "cancel_reason", length = 500)
     private String cancelReason;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "allowed_faculties", columnDefinition = "jsonb", nullable = false)
+    private List<String> allowedFaculties = List.of();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "allowed_cohorts", columnDefinition = "jsonb", nullable = false)
+    private List<String> allowedCohorts = List.of();
+
+    // An omitted list preserves the current scope. An empty list clears that restriction.
+    public void updateScope(List<String> faculties, List<String> cohorts) {
+        var nextFaculties = faculties == null ? allowedFaculties : faculties;
+        var nextCohorts = cohorts == null ? allowedCohorts : cohorts;
+        KmaAdmissions.validateScope(nextCohorts, nextFaculties);
+        allowedFaculties = nextFaculties.stream().distinct().toList();
+        allowedCohorts = nextCohorts.stream().distinct().toList();
+    }
 
     @Version
     @Column(name = "version", nullable = false)

@@ -232,3 +232,32 @@
   flex-direction: column;
   gap: 0.25rem;
 }
+
+.enrollment-page {gap:14px}
+.enrollment-page .profile-details {font-size:14px}
+.profile-details summary {cursor:pointer;font-weight:600;padding:5px 0}
+.profile-details summary span {color:var(--accent-primary);margin-left:14px;font-weight:550}
+.profile-details .standing-strip {margin-top:10px}
+.enrollment-page .enrolled-panel.is-empty {display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:16px 20px}
+.enrollment-page .is-empty .ledger-panel-header {margin:0;border:0;padding:0}
+.enrollment-page .is-empty .ledger-panel-header h2 {font-size:15px}
+.enrollment-page .is-empty .page-subtitle {display:none}
+.enrollment-page .is-empty>p {font-size:14px}
+.enrollment-page .section-anchor {height:0;margin-block:-7px;scroll-margin-top:calc(var(--topbar-height) + 10px)}
+@media(max-width:850px){
+  .enrollment-page .enrolled-panel.is-empty {gap:9px}
+  .enrollment-page .table-scroll:has(.available-table,.enrolled-table) {border:none}
+  .enrollment-page :is(.available-table,.enrolled-table) thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .enrollment-page :is(.available-table,.enrolled-table) tbody {display:grid;gap:12px}
+  .enrollment-page :is(.available-table,.enrolled-table) tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 6px;padding:13px;border:1px solid var(--border-hairline);border-radius:8px}
+  .enrollment-page .ledger-table:is(.available-table,.enrolled-table) td {padding:0;border:none;align-self:center;white-space:normal;overflow-wrap:anywhere}
+  .available-table td:nth-child(3),.enrolled-table td:nth-child(2) {grid-row:1;grid-column:1/-1;font-size:16px;font-weight:650}
+  .available-table td:nth-child(2) {text-align:right}
+  .available-table td:nth-child(4):after,.enrolled-table td:nth-child(3):after {content:" tín chỉ"}
+  .available-table td:nth-child(5):before {content:"Còn "}
+  .available-table td:nth-child(5):after {content:" chỗ"}
+  .enrollment-page .ledger-table td:last-child {grid-column:1/-1}
+  .enrollment-page .section-action-cell {flex-wrap:wrap;gap:8px}
+  .enrollment-page .section-action-cell button {min-height:38px;flex:auto}
+  .enrollment-page .credit-total {width:100%}
+}

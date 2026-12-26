@@ -1,3 +1,11 @@
+import { termCalendar } from '@/shared/lib/termCalendar';
+import { ScheduleCalendar } from '@/features/teaching/ScheduleCalendar';
+import { ScopeChoices } from '../../IntakeFields';
+import { SectionExceptions } from './SectionExceptions';
+import { TeachingPanel } from '@/features/teaching/TeachingPanel';
+import { TermSchedule } from '@/features/teaching/TermSchedule';
+import { lecturerName, suggestSlots, timetableConstraints } from '@/features/teaching/scheduling';
+import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ApiClient } from '@/shared/api/useApiClient';
 import {
@@ -55,6 +63,8 @@ type FormMode =
   | { kind: 'create' }
   | { kind: 'edit'; section: CourseSectionSummaryResponse };
 
+const scopeCodes = (text: string) => text.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+
 const WEEK_INDICES = Array.from({ length: 20 }, (_, idx) => idx);
 
 export function SectionsTab({
@@ -66,6 +76,7 @@ export function SectionsTab({
   loading,
   onSectionsChanged,
 }: SectionsTabProps) {
+  const [panel, setPanel] = useState<'schedule' | 'review' | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | SectionStatus>('ALL');
 
@@ -75,6 +86,9 @@ export function SectionsTab({
   const [formLecturerId, setFormLecturerId] = useState('');
   const [formMinCapacity, setFormMinCapacity] = useState('10');
   const [formMaxCapacity, setFormMaxCapacity] = useState('50');
+  const [faculties, setFaculties] = useState('');
+  const [cohorts, setCohorts] = useState('');
+  const [showWeekly, setShowWeekly] = useState(true);
   const [formSlots, setFormSlots] = useState<ScheduleSlotRequest[]>([createDefaultScheduleSlot()]);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [formLoadingDetail, setFormLoadingDetail] = useState(false);
@@ -152,10 +166,16 @@ export function SectionsTab({
     });
   }, [sections, statusFilter, searchQuery, lecturerMap]);
 
+  const [params] = useSearchParams();
+  const suggested = courses.find(course => course.id === params.get('course'));
   const openCreateForm = () => {
+    setPanel(null);
+    setShowWeekly(true);
     setFormMode({ kind: 'create' });
-    setFormCourseId(courses[0]?.id ?? '');
+    setFormCourseId(suggested?.id ?? courses[0]?.id ?? '');
     setFormSectionCode('');
+    setFaculties('');
+    setCohorts('');
     setFormLecturerId('');
     setFormMinCapacity('10');
     setFormMaxCapacity('50');
@@ -166,6 +186,8 @@ export function SectionsTab({
   };
 
   const openEditForm = async (section: CourseSectionSummaryResponse) => {
+    setPanel(null);
+    setShowWeekly((section.schedules?.length ?? 0) < 4);
     setFormMode({ kind: 'edit', section });
     setFormCourseId(section.courseId);
     setFormSectionCode(section.sectionCode);
@@ -177,6 +199,8 @@ export function SectionsTab({
     setActionNotice(null);
 
     if (selectedDetail && selectedDetail.id === section.id) {
+      setFaculties(selectedDetail.allowedFaculties?.join(', ') ?? '');
+      setCohorts(selectedDetail.allowedCohorts?.join(', ') ?? '');
       setFormSlots(
         selectedDetail.schedules.length > 0
           ? selectedDetail.schedules.map((s) => ({
@@ -194,6 +218,8 @@ export function SectionsTab({
     setFormLoadingDetail(true);
     try {
       const detail = await fetchSectionDetail(api, section.id);
+      setFaculties(detail.allowedFaculties?.join(', ') ?? '');
+      setCohorts(detail.allowedCohorts?.join(', ') ?? '');
       setFormSlots(
         detail.schedules.length > 0
           ? detail.schedules.map((s) => ({
@@ -207,25 +233,41 @@ export function SectionsTab({
       );
     } catch (error) {
       setActionError(error);
-      setFormSlots([createDefaultScheduleSlot()]);
+      setFormMode({ kind: 'closed' });
     } finally {
       setFormLoadingDetail(false);
     }
   };
 
   const updateSlotField = (index: number, patch: Partial<ScheduleSlotRequest>) => {
+    setFormValidationError(null);
     setFormSlots((prev) =>
       prev.map((slot, idx) => (idx === index ? { ...slot, ...patch } : slot)),
     );
   };
 
   const handleAddSlot = () => {
+    setShowWeekly(true);
     setFormSlots((prev) => [...prev, createDefaultScheduleSlot()]);
   };
 
   const handleRemoveSlot = (index: number) => {
     setFormSlots((prev) => (prev.length <= 1 ? prev : prev.filter((_, idx) => idx !== index)));
   };
+
+  const scheduleLocked = formMode.kind === 'edit' && (
+    selectedTerm?.status === 'REGISTRATION_OPEN' || formMode.section.enrolledCount > 0
+  );
+  const effectiveSlots = useMemo(() => {
+    if (!selectedTerm || formMode.kind !== 'create') return formSlots;
+    const clipped = formSlots.map(termCalendar(selectedTerm).withinTerm);
+    return clipped.every((s, i) => s === formSlots[i]) ? formSlots : clipped;
+  }, [selectedTerm, formMode, formSlots]);
+  const slotChecks = useMemo(() => effectiveSlots.map((slot, index) => {
+    const conflict = timetableConstraints(sections, formMode.kind === 'edit' ? formMode.section.id : undefined,
+      formLecturerId, effectiveSlots.filter((_, i) => i !== index));
+    return { warning: conflict(slot), suggestions: showWeekly ? suggestSlots(slot, conflict) : [] };
+  }), [sections, formMode, formLecturerId, effectiveSlots, showWeekly]);
 
   const validateSectionForm = (): {
     minCap: number;
@@ -264,7 +306,7 @@ export function SectionsTab({
 
     const cleanedSlots: ScheduleSlotRequest[] = [];
     for (let i = 0; i < formSlots.length; i += 1) {
-      const slot = formSlots[i];
+      const slot = effectiveSlots[i];
       const room = slot.roomCode.trim();
       if (!room) {
         setFormValidationError(`Khung giờ #${i + 1}: vui lòng nhập mã phòng học.`);
@@ -282,7 +324,7 @@ export function SectionsTab({
       }
       if (!/^[01]{20}$/.test(slot.weeksMask) || !slot.weeksMask.includes('1')) {
         setFormValidationError(
-          `Khung giờ #${i + 1}: cần chọn ít nhất 1 tuần học trong chuỗi bitmask 20 tuần.`,
+          `Khung giờ #${i + 1}: chọn ít nhất một buổi trong học kỳ.`,
         );
         return null;
       }
@@ -295,6 +337,11 @@ export function SectionsTab({
       });
     }
 
+    const conflict = slotChecks.find(check => check.warning);
+    if (conflict) {
+      setFormValidationError(conflict.warning);
+      return null;
+    }
     return { minCap, maxCap, slots: cleanedSlots };
   };
 
@@ -323,14 +370,19 @@ export function SectionsTab({
           sectionCode: formSectionCode.trim(),
           minCapacity: validated.minCap,
           maxCapacity: validated.maxCap,
+          allowedFaculties: scopeCodes(faculties),
+          allowedCohorts: scopeCodes(cohorts),
           scheduleSlots: validated.slots,
         });
         setActionNotice(`Đã tạo lớp học phần ${saved.sectionCode} thành công.`);
       } else {
         saved = await updateCourseSection(api, formMode.section.id, {
+          unassignLecturer: !formLecturerId && !!formMode.section.lecturerId,
           lecturerId: formLecturerId ? formLecturerId : null,
           minCapacity: validated.minCap,
           maxCapacity: validated.maxCap,
+          allowedFaculties: scopeCodes(faculties),
+          allowedCohorts: scopeCodes(cohorts),
           scheduleSlots: validated.slots,
         });
         setActionNotice(`Đã cập nhật lớp học phần ${saved.sectionCode}.`);
@@ -448,6 +500,27 @@ export function SectionsTab({
         </div>
       ) : null}
 
+      {formMode.kind === 'closed' && <>
+        <div className="teaching-controls">
+          <button className="btn" aria-expanded={panel === 'schedule'}
+            onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}>
+            Lịch phòng và giảng viên
+          </button>
+          {selectedTerm.status !== 'COMPLETED' && <button className="btn" aria-expanded={panel === 'review'}
+            onClick={() => setPanel(panel === 'review' ? null : 'review')}>
+            Duyệt đăng ký dạy
+          </button>}
+        </div>
+        {panel === 'schedule' && <TermSchedule term={selectedTerm} key={selectedTerm.id} sections={sections} />}
+        {panel === 'review' && selectedTerm.status !== 'COMPLETED' &&
+          <TeachingPanel key={selectedTerm.id} mode="review" api={api} termId={selectedTerm.id}
+            lecturers={lecturers} onDecision={async () => {
+              setSelectedDetail(null);
+              setSelectedSectionId(null);
+              await onSectionsChanged();
+            }} />}
+      </>}
+
       <div className="admin-ops-filter-bar">
         <div className="admin-ops-filter-controls">
           <label className="field-group admin-ops-search-field">
@@ -485,7 +558,7 @@ export function SectionsTab({
           onClick={openCreateForm}
           disabled={courses.length === 0}
         >
-          Mở lớp học phần mới
+          {suggested ? 'Mở lớp cho ' + suggested.code : 'Mở lớp học phần mới'}
         </button>
       </div>
 
@@ -507,7 +580,7 @@ export function SectionsTab({
                   : `Chỉnh sửa lớp ${formMode.section.sectionCode}`}
               </h2>
               <p className="page-subtitle">
-                Thiết lập sĩ số, giảng viên phụ trách và lịch học bitmask 20 tuần.
+                Chọn giảng viên hoặc để trống để nhận đơn đăng ký dạy.
               </p>
             </div>
             <button
@@ -572,10 +645,10 @@ export function SectionsTab({
                     value={formLecturerId}
                     onChange={(event) => setFormLecturerId(event.target.value)}
                   >
-                    <option value="">— Chưa phân công —</option>
-                    {lecturers.map((lecturer) => (
+                    <option value="">Chưa phân công · Nhận đăng ký dạy</option>
+                    {lecturers.filter(t => t.status === "ACTIVE" || t.id === formLecturerId).map((lecturer) => (
                       <option key={lecturer.id} value={lecturer.id}>
-                        {lecturer.lecturerCode} — {lecturer.fullName}
+                        {lecturer.lecturerCode} — {lecturerName(lecturer)}
                       </option>
                     ))}
                   </select>
@@ -604,12 +677,37 @@ export function SectionsTab({
                 </label>
               </div>
 
-              <div className="admin-ops-slot-list">
+              <div className="admin-ops-slot-card">
+                <h3>Đối tượng đăng ký</h3>
+                <p className="text-muted">
+                  Để trống để không giới hạn khoa hoặc khóa. Chọn nhiều khoa để mở lớp học chung.
+                  Sinh viên vẫn cần có môn trong chương trình đào tạo.
+                </p>
+                <label className="field-group">
+                  <span className="field-label">Khoa được phép</span>
+                  <input className="input" value={faculties} placeholder="Ví dụ CT, AT"
+                    onChange={(event) => setFaculties(event.target.value)} />
+                </label>
+                <ScopeChoices facultyOnly value={faculties} onChange={setFaculties} />
+                <label className="field-group">
+                  <span className="field-label">Khóa được phép</span>
+                  <input className="input" value={cohorts} placeholder="Ví dụ CT11, AT25"
+                    onChange={(event) => setCohorts(event.target.value)} />
+                </label>
+                <ScopeChoices value={cohorts} onChange={setCohorts} />
+                <span className="text-muted">
+                  Khóa trước cùng khoa được học lại hoặc cải thiện nếu đủ điều kiện của đợt đăng ký.
+                </span>
+              </div>
+
+              <fieldset className="admin-ops-slot-list" disabled={scheduleLocked}
+                style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
                 <div className="admin-ops-slot-header">
                   <div>
-                    <h3 style={{ margin: 0 }}>Lịch học & Chuỗi bitmask 20 tuần</h3>
+                    <h3 style={{ margin: 0 }}>Xếp lịch học</h3>
                     <span className="text-muted" style={{ fontSize: '0.84rem' }}>
-                      Hỗ trợ nhiều khung giờ trong tuần (1–7 ngày, tiết 1–16).
+                       {scheduleLocked ? 'Lịch đã khóa vì cổng đang mở hoặc lớp đã có sinh viên.' :
+                        'Chọn phòng, tiết và tuần học. Đổi lịch sẽ đóng các đơn đăng ký dạy đang chờ.'}
                     </span>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={handleAddSlot}>
@@ -617,7 +715,22 @@ export function SectionsTab({
                   </button>
                 </div>
 
-                {formSlots.map((slot, index) => (
+                {!scheduleLocked && <ScheduleCalendar
+                  key={formMode.kind === 'edit' ? formMode.section.id : 'new'}
+                  term={selectedTerm} slots={effectiveSlots}
+                  onChange={next => { setFormValidationError(null); setShowWeekly(false); setFormSlots(next); }}
+                />}
+                {formSlots !== effectiveSlots && <span className="text-muted">
+                  Chỉ các ngày trong học kỳ được tính và lưu.
+                </span>}
+                {!scheduleLocked && formSlots.length > 0 && <button className="btn btn-sm" type="button"
+                  aria-expanded={showWeekly} onClick={() => setShowWeekly(!showWeekly)}>
+                  {showWeekly ? 'Thu gọn khung giờ theo tuần' : 'Chỉnh khung giờ theo tuần'}
+                </button>}
+                {!showWeekly && slotChecks.find(c => c.warning)?.warning && <div role="alert" className="teaching-warning">
+                  {slotChecks.find(c => c.warning)?.warning}
+                </div>}
+                {(showWeekly || scheduleLocked) && formSlots.map((slot, index) => (
                   <div key={index} className="admin-ops-slot-card">
                     <div className="admin-ops-slot-header">
                       <span style={{ fontWeight: 600 }}>
@@ -657,36 +770,25 @@ export function SectionsTab({
 
                       <label className="field-group">
                         <span className="field-label">Tiết bắt đầu</span>
-                        <input
-                          type="number"
-                          className="input tabular-nums"
-                          aria-label={`Tiết bắt đầu khung giờ ${index + 1}`}
-                          min={1}
-                          max={16}
-                          value={slot.startPeriod}
-                          onChange={(event) =>
-                            updateSlotField(index, {
-                              startPeriod: Number.parseInt(event.target.value, 10) || 1,
-                            })
-                          }
-                        />
+                        <select className="select" aria-label={`Tiết bắt đầu khung giờ ${index + 1}`}
+                          value={slot.startPeriod} onChange={event => {
+                            const startPeriod = Number(event.target.value);
+                            updateSlotField(index, { startPeriod, periodCount: Math.min(slot.periodCount, 17 - startPeriod) });
+                          }}>
+                          {Array.from({ length: 16 }, (_, i) => <option key={i}>{i + 1}</option>)}
+                        </select>
                       </label>
 
                       <label className="field-group">
-                        <span className="field-label">Số tiết</span>
-                        <input
-                          type="number"
-                          className="input tabular-nums"
-                          aria-label={`Số tiết khung giờ ${index + 1}`}
-                          min={1}
-                          max={16}
-                          value={slot.periodCount}
-                          onChange={(event) =>
-                            updateSlotField(index, {
-                              periodCount: Number.parseInt(event.target.value, 10) || 1,
-                            })
-                          }
-                        />
+                        <span className="field-label">Tiết kết thúc</span>
+                        <select className="select" aria-label={`Tiết kết thúc khung giờ ${index + 1}`}
+                          value={slot.startPeriod + slot.periodCount - 1}
+                          onChange={event => updateSlotField(index, {
+                            periodCount: Number(event.target.value) - slot.startPeriod + 1,
+                          })}>
+                          {Array.from({ length: 17 - slot.startPeriod }, (_, i) =>
+                            <option key={i}>{i + slot.startPeriod}</option>)}
+                        </select>
                       </label>
 
                       <label className="field-group">
@@ -773,12 +875,23 @@ export function SectionsTab({
                       })}
                     </div>
 
-                    <div className="text-muted mono" style={{ fontSize: '0.78rem' }}>
-                      weeksMask: {slot.weeksMask}
-                    </div>
+                    {slotChecks[index].warning && <p className="teaching-warning" role="alert">
+                      {slotChecks[index].warning}
+                    </p>}
+                    {!scheduleLocked && <div className="teaching-controls teaching-slots">
+                      {!slot.roomCode.trim() ? 'Nhập phòng để tìm giờ trống.' : !slotChecks[index].suggestions.length ?
+                        'Không tìm thấy giờ trống khác.' : <>
+                        <strong>Gợi ý giờ trống</strong>
+                        {slotChecks[index].suggestions.map(suggestion =>
+                          <button type="button" className="btn btn-sm" key={suggestion.dayOfWeek}
+                            onClick={() => updateSlotField(index, suggestion)}>
+                            {DAY_OPTIONS[suggestion.dayOfWeek - 1].label} · tiết {suggestion.startPeriod}–{suggestion.startPeriod + suggestion.periodCount - 1}
+                          </button>)}
+                      </>}
+                    </div>}
                   </div>
                 ))}
-              </div>
+              </fieldset>
 
               {formValidationError ? (
                 <div className="problem-alert" role="alert">
@@ -914,12 +1027,13 @@ export function SectionsTab({
                           {section.courseCode}
                         </span>
                         <span style={{ fontWeight: 550 }}>{section.courseName}</span>
+                        {section.schedules?.length ? <small>{formatScheduleSlotsVi(section.schedules)}</small> : null}
                       </div>
                     </td>
                     <td className="tabular-nums">{section.credits}</td>
                     <td>
                       {lecturer
-                        ? `${lecturer.academicTitle ? `${lecturer.academicTitle} ` : ''}${lecturer.fullName}`
+                        ? lecturerName(lecturer)
                         : 'Chưa phân công'}
                     </td>
                     <td className="tabular-nums">
@@ -1043,11 +1157,17 @@ export function SectionsTab({
                   <span className="admin-ops-kv-label">Giảng viên</span>
                   <span className="admin-ops-kv-value">
                     {selectedDetail.lecturerId && lecturerMap.get(selectedDetail.lecturerId)
-                      ? lecturerMap.get(selectedDetail.lecturerId)?.fullName
+                      ? lecturerName(lecturerMap.get(selectedDetail.lecturerId)!)
                       : 'Chưa phân công'}
                   </span>
                 </div>
               </div>
+
+              <div>
+                <strong>Khoa </strong>{selectedDetail.allowedFaculties?.join(', ') || 'Không giới hạn'}
+                {' · '}<strong>Khóa </strong>{selectedDetail.allowedCohorts?.join(', ') || 'Không giới hạn'}
+              </div>
+              <SectionExceptions key={selectedDetail.id} api={api} sectionId={selectedDetail.id} />
 
               {selectedDetail.cancelReason ? (
                 <div className="notice-banner notice-banner-warn">
@@ -1060,7 +1180,7 @@ export function SectionsTab({
                   <CalendarIcon />
                   Thời khóa biểu lớp học phần
                 </h3>
-                <WeeklyTimetableGrid
+                <WeeklyTimetableGrid term={selectedTerm}
                   entries={inspectorTimetableEntries}
                   title={`Lịch học lớp ${selectedDetail.sectionCode}`}
                   emptyMessage="Lớp học phần này chưa có khung giờ học."

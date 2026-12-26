@@ -6,22 +6,24 @@ const proxyTarget = process.env.VITE_PROXY_TARGET ?? 'https://localhost:8443';
 
 function runtimeConfigPlugin(): Plugin {
   return {
-    name: 'unieee-runtime-config',
-    configureServer(server) {
-      server.middlewares.use('/runtime-config.js', (_req, res) => {
-        const demoMode =
-          process.env.UNIEEE_DEMO_ENABLED === 'true' || process.env.VITE_DEMO_MODE === 'true';
-        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        res.end(`window.__UNIEEE_CONFIG__ = { demoMode: ${Boolean(demoMode)} };\n`);
-      });
+    name: 'unieee-dev-config',
+    apply: 'serve',
+    transformIndexHtml() {
+      const demoMode = process.env.UNIEEE_DEMO_ENABLED === 'true' || process.env.VITE_DEMO_MODE === 'true';
+      return [{ tag: 'script', children: 'window.__UNIEEE_CONFIG__=' + JSON.stringify({ demoMode }) }];
     },
   };
 }
 
 export default defineConfig({
   plugins: [react(), runtimeConfigPlugin()],
+  // The standalone mascot demo has its own package and dependencies.
+  // Scan the portal entry instead of every nested HTML file.
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   resolve: {
+    dedupe: ['react', 'react-dom', 'gsap'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },

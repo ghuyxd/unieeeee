@@ -1,6 +1,8 @@
+import { displayDate, termCalendar, type TermDates } from '@/shared/lib/termCalendar';
 import { useMemo, useState } from 'react';
 import {
   getDayLabelVi,
+  weekRanges,
   isSlotActiveInWeek,
   SCHEDULE_DAYS_PER_WEEK,
   SCHEDULE_PERIODS_PER_DAY,
@@ -14,11 +16,13 @@ export interface TimetableEntry {
   courseName: string;
   sectionCode: string;
   status?: string;
+  lecturerDisplayName?: string | null;
   slots: readonly ScheduleSlotLike[];
 }
 
 export interface WeeklyTimetableGridProps {
   entries: readonly TimetableEntry[];
+  term?: TermDates | null;
   selectedWeek?: number | 'ALL';
   onWeekChange?: (week: number | 'ALL') => void;
   title?: string;
@@ -69,6 +73,7 @@ function slotsOverlapForFilter(
 
 export function WeeklyTimetableGrid({
   entries,
+  term,
   selectedWeek,
   onWeekChange,
   title = 'Ma trận thời khóa biểu theo tuần',
@@ -76,6 +81,8 @@ export function WeeklyTimetableGrid({
 }: WeeklyTimetableGridProps) {
   const [internalWeek, setInternalWeek] = useState<number | 'ALL'>('ALL');
   const activeWeek = selectedWeek !== undefined ? selectedWeek : internalWeek;
+
+  const calendar = term?.startDate && term.endDate ? termCalendar(term) : null;
 
   const handleWeekSelect = (raw: string) => {
     const next: number | 'ALL' = raw === 'ALL' ? 'ALL' : Number.parseInt(raw, 10);
@@ -161,7 +168,7 @@ export function WeeklyTimetableGrid({
         <div>
           <h2 style={{ margin: 0 }}>{title}</h2>
           <p className="page-subtitle">
-            Khung lưới 7 ngày × 16 tiết học (đồng bộ bitmask 20 tuần).
+            Chọn tuần để xem lịch học theo ngày và tiết.
           </p>
         </div>
 
@@ -180,7 +187,7 @@ export function WeeklyTimetableGrid({
               <option value="ALL">Tất cả 20 tuần</option>
               {WEEKS.map((w) => (
                 <option key={w} value={String(w)}>
-                  Tuần {w}
+                  Tuần {w}{calendar && ' · ' + displayDate(calendar.dateAt(w, 1)) + ' – ' + displayDate(calendar.dateAt(w, 7))}
                 </option>
               ))}
             </select>
@@ -197,7 +204,9 @@ export function WeeklyTimetableGrid({
               <tr>
                 <th>Tiết</th>
                 {DAYS.map((day) => (
-                  <th key={day}>{getDayLabelVi(day)}</th>
+                  <th key={day}>{getDayLabelVi(day)}
+                    {calendar && activeWeek !== 'ALL' && <div>{displayDate(calendar.dateAt(activeWeek, day))}</div>}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -236,10 +245,16 @@ export function WeeklyTimetableGrid({
                                   {entry.sectionCode}
                                 </span>
                                 <span>{entry.courseName}</span>
+                                {entry.lecturerDisplayName && <span>{entry.lecturerDisplayName}</span>}
                                 <span className="timetable-slot-meta tabular-nums">
                                   Tiết {slot.startPeriod}–{endPeriod}
                                   {slot.roomCode ? `, phòng ${slot.roomCode}` : ''}
                                 </span>
+                                {activeWeek === 'ALL' && <span className="timetable-slot-meta">
+                                  {calendar && slot.weeksMask.indexOf('1') === slot.weeksMask.lastIndexOf('1')
+                                    ? displayDate(calendar.dateAt(slot.weeksMask.indexOf('1') + 1, slot.dayOfWeek))
+                                    : 'Tuần ' + weekRanges(slot.weeksMask)}
+                                </span>}
                                 {conflict ? (
                                   <span className="badge badge-danger">Trùng lịch</span>
                                 ) : entry.status === 'RESERVED' ? (

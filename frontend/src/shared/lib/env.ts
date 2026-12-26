@@ -1,4 +1,5 @@
 export function getDemoMode(): boolean {
+  if (import.meta.env.PROD) return false;
   const viteDemo = import.meta.env.VITE_DEMO_MODE as string | undefined;
   if (viteDemo === 'false') {
     return false;

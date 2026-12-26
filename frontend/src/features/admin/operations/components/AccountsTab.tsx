@@ -1,4 +1,9 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { lecturerName } from '@/features/teaching/scheduling';
+import { FacultyOptions, IntakeYear } from '../../IntakeFields';
+import { cohortFor } from '../../intakes';
+import { fetchMajors, type MajorResponse } from '../../academic/academicApi';
+import { Link } from 'react-router-dom';
+import { useEffect, useCallback, useMemo, useState, type FormEvent } from 'react';
 import type { ApiClient } from '@/shared/api/useApiClient';
 import {
   formatCurrencyVnd,
@@ -76,9 +81,23 @@ export function AccountsTab({
   const [newStudentCode, setNewStudentCode] = useState('');
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentEmail, setNewStudentEmail] = useState('');
-  const [newStudentCohort, setNewStudentCohort] = useState('K2026');
-  const [newStudentFaculty, setNewStudentFaculty] = useState('FIT');
-  const [newStudentMajor, setNewStudentMajor] = useState('SE');
+  const [admissionYear, setAdmissionYear] = useState('2026');
+  const [newStudentFaculty, setNewStudentFaculty] = useState('CT');
+  const newStudentCohort = cohortFor(newStudentFaculty, Number(admissionYear));
+  const [majors, setMajors] = useState<MajorResponse[]>([]);
+  const [selectedMajor, setSelectedMajor] = useState('');
+  const eligibleMajors = majors.filter(m => m.active && m.facultyCode === newStudentFaculty && m.code.toUpperCase() !== 'CB');
+  const newStudentMajor = eligibleMajors.find(m => m.code === selectedMajor)?.code ?? eligibleMajors[0]?.code ?? '';
+  const [loadingMajors, setLoadingMajors] = useState(false);
+  useEffect(() => {
+    if (!showCreateStudent) return;
+    let live = true;
+    setLoadingMajors(true);
+    void fetchMajors(api).then(rows => { if (live) setMajors(rows); })
+      .catch(() => { if (live) setStudentFormError('Không tải được ngành. Hãy đóng và mở lại biểu mẫu.'); })
+      .finally(() => { if (live) setLoadingMajors(false); });
+    return () => { live = false; };
+  }, [api, showCreateStudent]);
   const [newStudentDebt, setNewStudentDebt] = useState('0');
   const [newStudentExempt, setNewStudentExempt] = useState(false);
   const [newStudentPassword, setNewStudentPassword] = useState('');
@@ -116,7 +135,9 @@ export function AccountsTab({
   const [newLecturerCode, setNewLecturerCode] = useState('');
   const [newLecturerName, setNewLecturerName] = useState('');
   const [newLecturerEmail, setNewLecturerEmail] = useState('');
-  const [newLecturerDept, setNewLecturerDept] = useState('FIT');
+  const [newLecturerDept, setNewLecturerDept] = useState('CT');
+  const [savingDisplay, setSavingDisplay] = useState(false);
+  const [visiting, setVisiting] = useState(false);
   const [newLecturerTitle, setNewLecturerTitle] = useState('');
   const [newLecturerPassword, setNewLecturerPassword] = useState('');
   const [lecturerFormError, setLecturerFormError] = useState<string | null>(null);
@@ -261,7 +282,8 @@ export function AccountsTab({
         studentCode: newStudentCode.trim(),
         fullName: newStudentName.trim(),
         email: newStudentEmail.trim(),
-        cohortCode: newStudentCohort.trim(),
+        admissionYear: Number(admissionYear),
+        cohortCode: newStudentCohort,
         facultyCode: newStudentFaculty.trim(),
         majorCode: newStudentMajor.trim(),
         initialTuitionDebt: parsedDebt,
@@ -393,9 +415,10 @@ export function AccountsTab({
       !newLecturerCode.trim() ||
       !newLecturerName.trim() ||
       !newLecturerEmail.trim() ||
+      !newLecturerTitle.trim() ||
       !newLecturerDept.trim()
     ) {
-      setLecturerFormError('Vui lòng nhập đầy đủ mã GV, họ tên, email và mã khoa/bộ môn.');
+      setLecturerFormError('Vui lòng nhập đầy đủ mã GV, họ tên, email, học vị và mã khoa/bộ môn.');
       return;
     }
     if (newLecturerPassword.length < 8) {
@@ -410,7 +433,8 @@ export function AccountsTab({
         fullName: newLecturerName.trim(),
         email: newLecturerEmail.trim(),
         departmentCode: newLecturerDept.trim(),
-        academicTitle: newLecturerTitle.trim() ? newLecturerTitle.trim() : null,
+        academicTitle: newLecturerTitle.trim(),
+        visiting,
         initialPassword: newLecturerPassword,
       });
       setActionNotice(`Đã cấp tài khoản giảng viên ${created.lecturerCode} (${created.fullName}).`);
@@ -419,6 +443,7 @@ export function AccountsTab({
       setNewLecturerName('');
       setNewLecturerEmail('');
       setNewLecturerTitle('');
+      setVisiting(false);
       setNewLecturerPassword('');
       await onLecturersChanged();
       await loadLecturerInspector(created.id);
@@ -426,6 +451,31 @@ export function AccountsTab({
       setActionError(error);
     } finally {
       setCreatingLecturer(false);
+    }
+  };
+
+  const saveLecturerDisplay = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedLecturer) return;
+    const data = new FormData(event.currentTarget);
+    setActionError(null);
+    setActionNotice(null);
+    setSavingDisplay(true);
+    try {
+      const updated = await api.request<LecturerProfileResponse>(
+        '/api/v1/admin/lecturers/' + encodeURIComponent(selectedLecturer.id) + '/display',
+        { method: 'PATCH', body: {
+          visiting: data.get('type') === 'guest',
+          academicTitle: String(data.get('title')).trim(),
+        } },
+      );
+      setSelectedLecturer(current => current?.id === updated.id ? updated : current);
+      setActionNotice('Đã cập nhật tên trên lịch học thành ' + lecturerName(updated) + '.');
+      await onLecturersChanged();
+    } catch (error) {
+      setActionError(error);
+    } finally {
+      setSavingDisplay(false);
     }
   };
 
@@ -594,40 +644,26 @@ export function AccountsTab({
                 </label>
 
                 <label className="field-group">
-                  <span className="field-label">Khóa đào tạo</span>
-                  <input
-                    type="text"
-                    className="input mono"
-                    value={newStudentCohort}
-                    onChange={(event) => setNewStudentCohort(event.target.value)}
-                    placeholder="K2026"
-                    maxLength={32}
-                  />
+                  <span className="field-label">Khoa tuyển sinh</span>
+                  <select className="select" value={newStudentFaculty}
+                    onChange={e => { setNewStudentFaculty(e.target.value); setSelectedMajor(''); }}>
+                    <FacultyOptions />
+                  </select>
                 </label>
-
-                <label className="field-group">
-                  <span className="field-label">Mã khoa</span>
-                  <input
-                    type="text"
-                    className="input mono"
-                    value={newStudentFaculty}
-                    onChange={(event) => setNewStudentFaculty(event.target.value)}
-                    placeholder="FIT"
-                    maxLength={32}
-                  />
-                </label>
-
-                <label className="field-group">
-                  <span className="field-label">Mã ngành</span>
-                  <input
-                    type="text"
-                    className="input mono"
-                    value={newStudentMajor}
-                    onChange={(event) => setNewStudentMajor(event.target.value)}
-                    placeholder="SE"
-                    maxLength={32}
-                  />
-                </label>
+                <IntakeYear faculty={newStudentFaculty} year={admissionYear} onChange={setAdmissionYear} />
+                <div className="field-group">
+                  <label className="field-group">
+                    <span className="field-label">Ngành đào tạo</span>
+                    <select className="select" value={newStudentMajor} onChange={e => setSelectedMajor(e.target.value)}
+                      disabled={loadingMajors || !eligibleMajors.length}>
+                      {loadingMajors ? <option value="">Đang tải ngành…</option> :
+                        !eligibleMajors.length ? <option value="">Chưa có ngành</option> :
+                        eligibleMajors.map(m => <option key={m.id} value={m.code}>{m.code} — {m.name}</option>)}
+                    </select>
+                  </label>
+                  {!loadingMajors && !eligibleMajors.length &&
+                    <Link to="/admin/academic?tab=structure">Thêm ngành thuộc khoa {newStudentFaculty}</Link>}
+                </div>
 
                 <label className="field-group">
                   <span className="field-label">Công nợ ban đầu (VND)</span>
@@ -676,7 +712,7 @@ export function AccountsTab({
                 >
                   Hủy bỏ
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={creatingStudent}>
+                <button type="submit" className="btn btn-primary" disabled={creatingStudent || loadingMajors || !newStudentMajor || !newStudentCohort}>
                   {creatingStudent ? 'Đang cấp tài khoản...' : 'Tạo tài khoản sinh viên'}
                 </button>
               </div>
@@ -1155,22 +1191,26 @@ export function AccountsTab({
 
                 <label className="field-group">
                   <span className="field-label">Mã khoa / Bộ môn</span>
-                  <input
-                    type="text"
-                    className="input mono"
-                    value={newLecturerDept}
-                    onChange={(event) => setNewLecturerDept(event.target.value)}
-                    placeholder="FIT"
-                    maxLength={32}
-                  />
+                  <select className="select" value={newLecturerDept} onChange={e => setNewLecturerDept(e.target.value)}>
+                    <FacultyOptions teaching />
+                  </select>
                 </label>
 
                 <label className="field-group">
-                  <span className="field-label">Học hàm / Học vị (tùy chọn)</span>
+                  <span className="field-label">Loại giảng viên</span>
+                  <select className="select" value={visiting ? 'guest' : 'staff'}
+                    onChange={e => setVisiting(e.target.value === 'guest')}>
+                    <option value="staff">Giảng viên của trường</option>
+                    <option value="guest">Giảng viên mời (GVM)</option>
+                  </select>
+                </label>
+
+                <label className="field-group">
+                  <span className="field-label">Học hàm / Học vị</span>
                   <input
                     type="text"
                     className="input"
-                    value={newLecturerTitle}
+                    required value={newLecturerTitle}
                     onChange={(event) => setNewLecturerTitle(event.target.value)}
                     placeholder="TS., PGS.TS..."
                     maxLength={64}
@@ -1190,6 +1230,9 @@ export function AccountsTab({
                 </label>
               </div>
 
+              {newLecturerName.trim() && <p className="page-subtitle">
+                Tên trên lịch sinh viên · <strong>{lecturerName({ fullName: newLecturerName, academicTitle: newLecturerTitle, visiting })}</strong>
+              </p>}
               {lecturerFormError ? (
                 <div className="problem-alert" role="alert">
                   {lecturerFormError}
@@ -1238,8 +1281,7 @@ export function AccountsTab({
                         {lecturer.lecturerCode}
                       </td>
                       <td style={{ fontWeight: 550 }}>
-                        {lecturer.academicTitle ? `${lecturer.academicTitle} ` : ''}
-                        {lecturer.fullName}
+                        {lecturerName(lecturer)}
                       </td>
                       <td className="mono">{lecturer.departmentCode}</td>
                       <td>{lecturer.email}</td>
@@ -1275,8 +1317,7 @@ export function AccountsTab({
                     <div>
                       <h2 style={{ margin: 0 }}>
                         Giảng viên <span className="mono">{selectedLecturer.lecturerCode}</span> —{' '}
-                        {selectedLecturer.academicTitle ? `${selectedLecturer.academicTitle} ` : ''}
-                        {selectedLecturer.fullName}
+                        {lecturerName(selectedLecturer)}
                       </h2>
                       <p className="page-subtitle">
                         {selectedLecturer.email} · KeyCloak Sub:{' '}
@@ -1288,6 +1329,28 @@ export function AccountsTab({
                       tone={getLecturerStatusTone(selectedLecturer.status)}
                     />
                   </div>
+
+                  <form key={selectedLecturer.id} className="admin-ops-subbox"
+                    aria-label="Tên giảng viên trên lịch học" onSubmit={saveLecturerDisplay}>
+                    <h3 style={{ margin: 0 }}>Tên giảng viên trên lịch học</h3>
+                    <div className="admin-ops-form-grid">
+                      <label className="field-group">
+                        <span className="field-label">Loại giảng viên</span>
+                        <select className="select" name="type" defaultValue={selectedLecturer.visiting ? 'guest' : 'staff'}>
+                          <option value="staff">Giảng viên của trường</option>
+                          <option value="guest">Giảng viên mời (GVM)</option>
+                        </select>
+                      </label>
+                      <label className="field-group">
+                        <span className="field-label">Học hàm / Học vị</span>
+                        <input className="input" name="title" required maxLength={64}
+                          defaultValue={selectedLecturer.academicTitle ?? ''} placeholder="ThS., TS., PGS.TS." />
+                      </label>
+                    </div>
+                    <div><button className="btn btn-primary btn-sm" disabled={savingDisplay}>
+                      {savingDisplay ? 'Đang lưu…' : 'Lưu thông tin hiển thị'}
+                    </button></div>
+                  </form>
 
                   <form
                     className="admin-ops-subbox"

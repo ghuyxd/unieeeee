@@ -217,6 +217,7 @@ export default function StudentTimetablePage() {
         courseName: detail.courseName,
         sectionCode: detail.sectionCode,
         status: item.status,
+        lecturerDisplayName: detail.lecturerDisplayName,
         slots: detail.schedules,
       });
     }
@@ -236,7 +237,7 @@ export default function StudentTimetablePage() {
     <div className="student-stack">
       <div className="page-header">
         <div>
-          <h1>Thời khóa biểu & Ma trận Bitmask</h1>
+          <h1>Thời khóa biểu</h1>
           <p className="page-subtitle">
             Lịch học chi tiết theo 20 tuần học và danh sách lớp học phần đã ghi danh trong học kỳ.
           </p>
@@ -274,7 +275,7 @@ export default function StudentTimetablePage() {
             Đang tải ma trận thời khóa biểu...
           </p>
         ) : (
-          <WeeklyTimetableGrid
+          <WeeklyTimetableGrid term={selectedTerm}
             entries={timetableEntries}
             selectedWeek={selectedWeek}
             onWeekChange={setSelectedWeek}
@@ -307,6 +308,7 @@ export default function StudentTimetablePage() {
                   <th>Mã lớp</th>
                   <th>Mã HP</th>
                   <th>Tên học phần</th>
+                  <th>Giảng viên</th>
                   <th>TC</th>
                   <th>Lịch học & Phòng</th>
                   <th>Hình thức</th>
@@ -321,6 +323,7 @@ export default function StudentTimetablePage() {
                       <td className="mono">{detail?.sectionCode ?? item.sectionCode ?? `#${item.sectionId}`}</td>
                       <td className="mono">{detail?.courseCode ?? item.courseCode ?? '—'}</td>
                       <td>{detail?.courseName ?? item.courseName ?? 'Đang cập nhật'}</td>
+                      <td>{detail?.lecturerDisplayName || "Chưa phân công"}</td>
                       <td className="tabular-nums">{detail?.credits ?? item.credits ?? 0}</td>
                       <td>{detail ? formatScheduleSlotsVi(detail.schedules) : 'Đang tải lịch...'}</td>
                       <td>{translateActionType(item.actionType)}</td>

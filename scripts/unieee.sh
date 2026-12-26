@@ -136,7 +136,7 @@ print_demo_summary() {
     printf " %-14s | %-13s | %-14s | %s\n" "USERNAME" "PASSWORD" "ROLE" "DEMO SCENARIO"
     printf " %-14s-+-%-13s-+-%-14s-+-%s\n" "--------------" "-------------" "--------------" "------------------------------"
     printf " %-14s | %-13s | %-14s | %s\n" "admin01" "Admin@123" "ACADEMIC_ADMIN" "Full CRUD, policies, windows"
-    printf " %-14s | %-13s | %-14s | %s\n" "gv.demo01" "Lecturer@123" "LECTURER" "Sections & class rosters (FIT)"
+    printf " %-14s | %-13s | %-14s | %s\n" "gv.demo01" "Lecturer@123" "LECTURER" "Sections & class rosters (CT)"
     printf " %-14s | %-13s | %-14s | %s\n" "gv.demo02" "Lecturer@123" "LECTURER" "SE/AI/Math sections & rosters"
     printf " %-14s | %-13s | %-14s | %s\n" "sv.demo01" "Student@123" "STUDENT" "Clean standing, CS201 C (IMPROVE)"
     printf " %-14s | %-13s | %-14s | %s\n" "sv.demo02" "Student@123" "STUDENT" "CS201 F (RETAKE), no CS203/301"

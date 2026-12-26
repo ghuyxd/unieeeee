@@ -1,3 +1,4 @@
+import { TuatProvider } from './tuat/TuatProvider';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -252,8 +253,11 @@ describe('Student Portal', () => {
       if (url === '/api/v1/policies/terms/term-open/active') {
         return jsonResponse(POLICY);
       }
+      if (url === '/api/v1/students/me/eligible-sections?termId=term-open') {
+        return jsonResponse([{ sectionId: 101, action: 'REGISTER' }, { sectionId: 102, action: 'REGISTER' }]);
+      }
       if (url === '/api/v1/sections?termId=term-open') {
-        return jsonResponse(SECTIONS);
+        return jsonResponse([...SECTIONS, { ...SECTIONS[1], id: 105, sectionCode: 'OUT-OF-SCOPE' }]);
       }
       if (url === '/api/v1/enrollments/seats?termId=term-open') {
         return jsonResponse([
@@ -356,6 +360,7 @@ describe('Student Portal', () => {
     });
 
     // DRAFT filtered out, FROZEN disabled
+    expect(screen.queryByText('OUT-OF-SCOPE')).not.toBeInTheDocument();
     expect(screen.queryByText('CS203-DRAFT')).not.toBeInTheDocument();
     const frozenRow = screen.getByText('CS202-01').closest('tr') as HTMLTableRowElement;
     expect(within(frozenRow).getByText('Tạm khóa')).toBeInTheDocument();
@@ -435,6 +440,9 @@ describe('Student Portal', () => {
       if (url === '/api/v1/academic/terms') return jsonResponse(TERMS);
       if (url === '/api/v1/students/me/results') return jsonResponse([]);
       if (url === '/api/v1/policies/terms/term-open/active') return jsonResponse(POLICY);
+      if (url === '/api/v1/students/me/eligible-sections?termId=term-open') {
+        return jsonResponse([{ sectionId: 101, action: 'RETAKE' }, { sectionId: 102, action: 'RETAKE' }]);
+      }
       if (url === '/api/v1/sections?termId=term-open') return jsonResponse([SECTIONS[1]]);
       if (url === '/api/v1/enrollments/seats?termId=term-open') {
         return jsonResponse([{ sectionId: 101, availableSeats: 10, maxCapacity: 40, status: 'OPEN' }]);
@@ -461,6 +469,7 @@ describe('Student Portal', () => {
         return meSseChannel.response;
       }
       if (url === '/api/v1/enrollments/register' && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ sectionId: 101, action: 'RETAKE' });
         return jsonResponse(
           {
             eventId: 'ev-rev-1',
@@ -468,7 +477,7 @@ describe('Student Portal', () => {
             studentId: 'stu-1',
             sectionId: 101,
             courseId: 'c-201',
-            action: 'REGISTER',
+            action: 'RETAKE',
             status: 'RESERVED',
             availableSeats: 9,
             maxCapacity: 40,
@@ -494,6 +503,7 @@ describe('Student Portal', () => {
     await waitFor(() => expect(meSseChannel).toBeDefined());
 
     const row = screen.getByText('CS201-01').closest('tr') as HTMLTableRowElement;
+    expect(within(row).getByText('Học lại')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: 'Đăng ký' }));
 
     const enrolledPanel = screen.getByRole('region', {
@@ -508,7 +518,7 @@ describe('Student Portal', () => {
         sectionId: 101,
         courseId: 'c-201',
         studentId: 'stu-1',
-        action: 'REGISTER',
+        action: 'RETAKE',
         status: 'REVERTED',
         reasonCode: 'TUITION_DEBT_EXCEEDED',
         reasonDetail: 'Debt 4.5M > 0',
@@ -531,6 +541,9 @@ describe('Student Portal', () => {
       if (url === '/api/v1/academic/terms') return jsonResponse(TERMS);
       if (url === '/api/v1/students/me/results') return jsonResponse([]);
       if (url === '/api/v1/policies/terms/term-open/active') return jsonResponse(POLICY);
+      if (url === '/api/v1/students/me/eligible-sections?termId=term-open') {
+        return jsonResponse([{ sectionId: 101, action: 'REGISTER' }, { sectionId: 102, action: 'REGISTER' }]);
+      }
       if (url === '/api/v1/sections?termId=term-open') return jsonResponse([SECTIONS[1]]);
       if (url === '/api/v1/enrollments/seats?termId=term-open') {
         return problemResponse(503, 'ENGINE_NOT_READY', 'Preloading');
@@ -745,9 +758,9 @@ describe('Student Portal', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/student/advisor"]}>
         <AuthProvider>
-          <StudentAdvisorPage />
+          <TuatProvider><StudentAdvisorPage /></TuatProvider>
         </AuthProvider>
       </MemoryRouter>,
     );
@@ -756,6 +769,9 @@ describe('Student Portal', () => {
       expect(screen.getByRole('button', { name: /Nhờ Trợ lý AI gợi ý lịch/i })).toBeEnabled(),
     );
 
+    await user.click(screen.getByText('Tiêu chí xếp lịch'));
+    await user.type(screen.getByRole('spinbutton', { name: /Số tín chỉ mục tiêu/ }), '15');
+    await user.type(screen.getByRole('textbox', { name: 'Nhắn tin với Tuất' }), 'Xếp lịch cho mình');
     await user.click(screen.getByRole('button', { name: /Nhờ Trợ lý AI gợi ý lịch/i }));
 
     await screen.findByText('Đề xuất 1 phương án tối ưu 15 tín chỉ không trùng tiết.');

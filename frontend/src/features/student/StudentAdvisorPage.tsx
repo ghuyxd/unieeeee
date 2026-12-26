@@ -1,76 +1,50 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApiClient } from '@/shared/api/useApiClient';
-import { formatDateTimeVi, translateTermStatus } from '@/shared/lib/formatters';
+import { formatDateTimeVi } from '@/shared/lib/formatters';
 import { formatScheduleSlotsVi, getDayLabelVi } from '@/shared/lib/scheduleBitmask';
-import type { AcademicTermResponse, CourseResponse } from '@/shared/lib/types';
+import type { CourseResponse } from '@/shared/lib/types';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { WeeklyTimetableGrid, type TimetableEntry } from '@/shared/ui/WeeklyTimetableGrid';
-import { SparklesIcon } from '@/shared/ui/icons';
-import { createStudentApi } from '@/features/student/studentApi';
-import { pickDefaultTermId } from '@/features/student/studentHelpers';
-import type { AiAdvisorScheduleSuggestionResponse } from '@/features/student/types';
-import '@/features/student/student.css';
-
-const QUICK_PROMPTS_VI = [
-  'Gợi ý phương án xếp lịch cân bằng khoảng 15 tín chỉ, hạn chế trùng tiết và tránh học buổi tối.',
-  'Ưu tiên các môn cơ sở ngành đủ điều kiện tiên quyết, nghỉ Thứ 7 và Chủ nhật.',
-  'Sắp xếp lịch học gọn vào buổi sáng từ Thứ 2 đến Thứ 6, tối đa 18 tín chỉ.',
-] as const;
+import { createStudentApi } from './studentApi';
+import { AdvisorChat } from './tuat/AdvisorChat';
+import { useConversationContext, warningText } from './tuat/conversation';
+import './student.css';
 
 const DAYS_OF_WEEK = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export default function StudentAdvisorPage() {
   const apiClient = useApiClient();
   const studentApi = useMemo(() => createStudentApi(apiClient), [apiClient]);
-
-  const [terms, setTerms] = useState<AcademicTermResponse[]>([]);
+  const { turns, tuat } = useConversationContext();
+  const suggestion = turns.at(-1)?.answer;
   const [courses, setCourses] = useState<CourseResponse[]>([]);
-  const [selectedTermId, setSelectedTermId] = useState('');
-
-  const [message, setMessage] = useState<string>(QUICK_PROMPTS_VI[0]);
-  const [targetCredits, setTargetCredits] = useState<string>('15');
+  const [error, setError] = useState<unknown>(null);
+  const [previewOptionIndex, setPreviewOptionIndex] = useState<number | null>(null);
+  const [targetCredits, setTargetCredits] = useState('');
   const [preferredCourseCodes, setPreferredCourseCodes] = useState<string[]>([]);
   const [avoidDaysOfWeek, setAvoidDaysOfWeek] = useState<number[]>([]);
   const [avoidMorningPeriods, setAvoidMorningPeriods] = useState(false);
   const [avoidEveningPeriods, setAvoidEveningPeriods] = useState(false);
 
-  const [suggestion, setSuggestion] = useState<AiAdvisorScheduleSuggestionResponse | null>(null);
-  const [previewOptionIndex, setPreviewOptionIndex] = useState<number | null>(null);
-  const [loadingInit, setLoadingInit] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
   useEffect(() => {
     let active = true;
-    setLoadingInit(true);
-
-    Promise.all([studentApi.getAcademicTerms(), studentApi.getCourses()])
-      .then(([termList, courseList]) => {
-        if (!active) {
-          return;
-        }
-        setTerms(termList);
-        setCourses(courseList.filter((c) => c.active));
-        setSelectedTermId((prev) =>
-          prev || pickDefaultTermId(termList, ['REGISTRATION_OPEN', 'SECTION_FINALIZED', 'SURVEY_OPEN']),
-        );
+    studentApi
+      .getCourses()
+      .then((list) => {
+        if (active) setCourses(list.filter((course) => course.active));
       })
       .catch((err) => {
-        if (active) {
-          setError(err);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingInit(false);
-        }
+        if (active) setError(err);
       });
-
     return () => {
       active = false;
     };
   }, [studentApi]);
+
+  useEffect(() => {
+    setPreviewOptionIndex(null);
+  }, [suggestion]);
 
   const togglePreferredCourse = (code: string) => {
     setPreferredCourseCodes((prev) =>
@@ -84,197 +58,102 @@ export default function StudentAdvisorPage() {
     );
   };
 
-  const handleAsk = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!selectedTermId || !message.trim()) {
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-    setPreviewOptionIndex(null);
-
-    const parsedCredits = targetCredits.trim() ? Number.parseInt(targetCredits, 10) : null;
-
-    try {
-      const response = await studentApi.askAiAdvisor({
-        termId: selectedTermId,
-        message: message.trim(),
-        targetCredits:
-          parsedCredits !== null && Number.isFinite(parsedCredits) && parsedCredits >= 1 && parsedCredits <= 40
-            ? parsedCredits
-            : undefined,
-        preferredCourseCodes: preferredCourseCodes.length > 0 ? preferredCourseCodes : undefined,
-        avoidDaysOfWeek: avoidDaysOfWeek.length > 0 ? avoidDaysOfWeek : undefined,
-        avoidMorningPeriods,
-        avoidEveningPeriods,
-      });
-      setSuggestion(response);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div className="student-stack">
-      <div className="page-header">
-        <div>
-          <h1>Trợ lý AI xếp lịch học phần</h1>
-          <p className="page-subtitle">
-            Tư vấn chọn môn và tổ hợp lớp học phần không trùng tiết dựa trên hồ sơ điểm, quy chế và kiểm chứng Bitmask.
-          </p>
-        </div>
-      </div>
-
-      <div className="notice-banner" role="note">
-        <strong>Chế độ chỉ đọc (Read-only Guardrails):</strong> Trợ lý AI chỉ đề xuất phương án tham khảo dựa trên dữ liệu học vụ của bạn và kiểm tra trùng lịch bằng Bitmask, <strong>không thể giữ chỗ hoặc tự động đăng ký môn</strong>.
-      </div>
-
+      <h1>Trợ lý AI xếp lịch học phần</h1>
       <ProblemAlert error={error} onDismiss={() => setError(null)} />
+      <AdvisorChat
+        filters={{
+          targetCredits: targetCredits.trim() ? Number(targetCredits) : undefined,
+          preferredCourseCodes: preferredCourseCodes.length ? preferredCourseCodes : undefined,
+          avoidDaysOfWeek: avoidDaysOfWeek.length ? avoidDaysOfWeek : undefined,
+          avoidMorningPeriods,
+          avoidEveningPeriods,
+        }}
+      >
+        <details className="tuat-filters">
+          <summary>Tiêu chí xếp lịch{targetCredits ? ' · ' + targetCredits + ' tín chỉ' : ''}</summary>
+          <fieldset disabled={tuat.pending}>
+            <div className="advisor-form-grid">
+              <label className="field-group">
+                <span className="field-label">Số tín chỉ mục tiêu (1–40)</span>
+                <input
+                  type="number"
+                  className="input tabular-nums"
+                  min={1}
+                  max={40}
+                  value={targetCredits}
+                  onChange={(e) => setTargetCredits(e.target.value)}
+                />
+              </label>
 
-      <form className="ledger-panel" onSubmit={(e) => void handleAsk(e)}>
-        <div className="ledger-panel-header">
-          <h2 style={{ margin: 0 }}>Yêu cầu tư vấn lịch học</h2>
-          <label className="field-group">
-            <span className="field-label">Học kỳ tư vấn</span>
-            <select
-              className="select"
-              value={selectedTermId}
-              onChange={(e) => setSelectedTermId(e.target.value)}
-              aria-label="Chọn học kỳ tư vấn AI"
-              disabled={loadingInit || terms.length === 0}
-            >
-              {terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code} — {t.name} ({translateTermStatus(t.status)})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div className="field-group">
-            <span className="field-label">Gợi ý câu hỏi nhanh</span>
-            <div className="chip-group">
-              {QUICK_PROMPTS_VI.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="filter-chip"
-                  onClick={() => setMessage(prompt)}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <label className="field-group">
-            <span className="field-label">Nội dung yêu cầu (1–2000 ký tự)</span>
-            <textarea
-              className="textarea"
-              rows={3}
-              maxLength={2000}
-              required
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Mô tả mục tiêu tín chỉ, môn ưu tiên hoặc khung giờ bạn muốn tránh..."
-            />
-          </label>
-
-          <div className="advisor-form-grid">
-            <label className="field-group">
-              <span className="field-label">Số tín chỉ mục tiêu (1–40)</span>
-              <input
-                type="number"
-                className="input tabular-nums"
-                min={1}
-                max={40}
-                value={targetCredits}
-                onChange={(e) => setTargetCredits(e.target.value)}
-              />
-            </label>
-
-            <div className="field-group">
-              <span className="field-label">Khung giờ muốn tránh</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', paddingTop: '0.35rem' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={avoidMorningPeriods}
-                    onChange={(e) => setAvoidMorningPeriods(e.target.checked)}
-                  />
-                  Tránh tiết sáng sớm
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={avoidEveningPeriods}
-                    onChange={(e) => setAvoidEveningPeriods(e.target.checked)}
-                  />
-                  Tránh buổi tối
-                </label>
+              <div className="field-group">
+                <span className="field-label">Khung giờ muốn tránh</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', paddingTop: '0.35rem' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={avoidMorningPeriods}
+                      onChange={(e) => setAvoidMorningPeriods(e.target.checked)}
+                    />
+                    Tránh tiết sáng sớm
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={avoidEveningPeriods}
+                      onChange={(e) => setAvoidEveningPeriods(e.target.checked)}
+                    />
+                    Tránh buổi tối
+                  </label>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="field-group">
-            <span className="field-label">Tránh ngày học trong tuần</span>
-            <div className="chip-group">
-              {DAYS_OF_WEEK.map((day) => {
-                const active = avoidDaysOfWeek.includes(day);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    className={`filter-chip ${active ? 'active' : ''}`}
-                    aria-pressed={active}
-                    onClick={() => toggleAvoidDay(day)}
-                  >
-                    {getDayLabelVi(day)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {courses.length > 0 ? (
             <div className="field-group">
-              <span className="field-label">Ưu tiên học phần (tùy chọn)</span>
+              <span className="field-label">Tránh ngày học trong tuần</span>
               <div className="chip-group">
-                {courses.map((course) => {
-                  const active = preferredCourseCodes.includes(course.code);
+                {DAYS_OF_WEEK.map((day) => {
+                  const active = avoidDaysOfWeek.includes(day);
                   return (
                     <button
-                      key={course.id}
+                      key={day}
                       type="button"
                       className={`filter-chip ${active ? 'active' : ''}`}
                       aria-pressed={active}
-                      onClick={() => togglePreferredCourse(course.code)}
+                      onClick={() => toggleAvoidDay(day)}
                     >
-                      <span className="mono">{course.code}</span> — {course.name}
+                      {getDayLabelVi(day)}
                     </button>
                   );
                 })}
               </div>
             </div>
-          ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting || !selectedTermId || !message.trim()}
-            >
-              <SparklesIcon />
-              {submitting ? 'Đang phân tích lịch học...' : 'Nhờ Trợ lý AI gợi ý lịch'}
-            </button>
-          </div>
-        </div>
-      </form>
+            {courses.length > 0 ? (
+              <div className="field-group">
+                <span className="field-label">Ưu tiên học phần (tùy chọn)</span>
+                <div className="chip-group">
+                  {courses.map((course) => {
+                    const active = preferredCourseCodes.includes(course.code);
+                    return (
+                      <button
+                        key={course.id}
+                        type="button"
+                        className={`filter-chip ${active ? 'active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => togglePreferredCourse(course.code)}
+                      >
+                        <span className="mono">{course.code}</span> — {course.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </fieldset>
+        </details>
+      </AdvisorChat>
 
       {suggestion ? (
         <div className="student-stack">
@@ -298,10 +177,16 @@ export default function StudentAdvisorPage() {
               </div>
             </div>
 
-            <p>{suggestion.summary}</p>
-
             {suggestion.recommendedCourseCodes.length > 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: 'var(--space-3)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
+                  marginBottom: 'var(--space-3)',
+                }}
+              >
                 <span className="field-label">Môn học đề xuất:</span>
                 {suggestion.recommendedCourseCodes.map((code) => (
                   <StatusBadge key={code} label={code} tone="accent" mono />
@@ -314,7 +199,7 @@ export default function StudentAdvisorPage() {
                 <strong>Cảnh báo kiểm tra an toàn & quy chế:</strong>
                 <ul className="inline-list" style={{ marginTop: '0.35rem' }}>
                   {suggestion.guardrailWarnings.map((warn, idx) => (
-                    <li key={idx}>{warn}</li>
+                    <li key={idx}>{warningText(warn)}</li>
                   ))}
                 </ul>
               </div>
@@ -412,10 +297,7 @@ export default function StudentAdvisorPage() {
                   </div>
 
                   {showGrid ? (
-                    <WeeklyTimetableGrid
-                      entries={previewEntries}
-                      title={`Xem thử ${opt.optionLabel}`}
-                    />
+                    <WeeklyTimetableGrid entries={previewEntries} title={`Xem thử ${opt.optionLabel}`} />
                   ) : null}
                 </section>
               );

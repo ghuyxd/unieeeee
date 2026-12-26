@@ -1,3 +1,5 @@
+import { GateCommands } from './GateCommands';
+import {ScopeChoices, FacultyOptions} from '../../IntakeFields';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type {
   AdminEnrollmentApi,
@@ -70,8 +72,8 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
   const [submitting, setSubmitting] = useState(false);
   const [lifecycleBusyId, setLifecycleBusyId] = useState<string | null>(null);
 
-  const [eligCohort, setEligCohort] = useState('K26');
-  const [eligFaculty, setEligFaculty] = useState('FIT');
+  const [eligCohort, setEligCohort] = useState('CT11');
+  const [eligFaculty, setEligFaculty] = useState('CT');
   const [eligAction, setEligAction] = useState<EnrollmentAction>('REGISTER');
   const [eligEvaluatedAt, setEligEvaluatedAt] = useState('');
   const [checkingElig, setCheckingElig] = useState(false);
@@ -347,6 +349,7 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
             </table>
           </div>
         )}
+        <GateCommands key={term.id} term={term} windows={windows} />
       </section>
 
       {/* 2. Form Tạo / Sửa đợt đăng ký */}
@@ -382,7 +385,7 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
                 maxLength={255}
                 value={formState.name}
                 onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="VD: Đợt 1 — Sinh viên năm cuối K26"
+                placeholder="VD: Đợt 1 — Sinh viên năm cuối CT11"
                 required
               />
             </div>
@@ -399,8 +402,11 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
                 onChange={(e) =>
                   setFormState((prev) => ({ ...prev, allowedCohortsText: e.target.value }))
                 }
-                placeholder="VD: K26, K27"
+                placeholder="VD: AT25, CT11, DT10"
               />
+              <ScopeChoices value={formState.allowedCohortsText}
+                onChange={text => setFormState(prev => ({ ...prev, allowedCohortsText:text }))} />
+
             </div>
 
             <div className="field-group">
@@ -415,8 +421,11 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
                 onChange={(e) =>
                   setFormState((prev) => ({ ...prev, allowedFacultiesText: e.target.value }))
                 }
-                placeholder="VD: FIT, EEE"
+                placeholder="VD: CT, AT, DT"
               />
+              <ScopeChoices facultyOnly value={formState.allowedFacultiesText}
+                onChange={text => setFormState(prev => ({ ...prev, allowedFacultiesText:text }))} />
+
             </div>
 
             <div className="field-group">
@@ -517,7 +526,7 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
                 type="text"
                 value={eligCohort}
                 onChange={(e) => setEligCohort(e.target.value)}
-                placeholder="VD: K26"
+                placeholder="VD: CT11"
                 required
               />
             </div>
@@ -526,15 +535,8 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
               <label className="field-label" htmlFor={`${idPrefix}-elig-faculty`}>
                 Mã khoa (facultyCode)
               </label>
-              <input
-                id={`${idPrefix}-elig-faculty`}
-                className="input mono"
-                type="text"
-                value={eligFaculty}
-                onChange={(e) => setEligFaculty(e.target.value)}
-                placeholder="VD: FIT"
-                required
-              />
+              <select id={`${idPrefix}-elig-faculty`} className="select" value={eligFaculty}
+                onChange={e=>setEligFaculty(e.target.value)}><FacultyOptions /></select>
             </div>
 
             <div className="field-group">

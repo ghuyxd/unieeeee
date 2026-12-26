@@ -2,6 +2,7 @@ package vn.edu.unieee.catalog.internal.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -207,6 +208,11 @@ public class CatalogFacadeImpl implements CatalogFacade {
     }
 
     @Override
+    public void updateDraftSections(Map<Long, UpdateCourseSectionRequest> updates) {
+        sectionService.updateDraftSections(updates);
+    }
+
+    @Override
     public CourseSectionDetailResponse updateSection(Long sectionId, UpdateCourseSectionRequest request) {
         return sectionService.updateSection(sectionId, request);
     }
@@ -239,5 +245,15 @@ public class CatalogFacadeImpl implements CatalogFacade {
     @Override
     public void decrementEnrolledCount(Long sectionId) {
         sectionService.decrementEnrolledCount(sectionId);
+    }
+
+    @Override
+    public CurriculumResponse reviseCourse(UUID curriculumId, UUID courseId, AddCurriculumCourseRequest revision) {
+        return structureService.reviseCourse(curriculumId, courseId, revision);
+    }
+
+    @Override
+    public List<CourseResponse> historicalCourses(Collection<UUID> ids) {
+        return courseCatalogService.historicalCourses(ids);
     }
 }
