@@ -30,9 +30,9 @@ import vn.edu.unieee.catalog.internal.exception.ScheduleValidationException;
 
 class CatalogDomainAndBitmaskTest {
 
-    private static final String ALL_TWENTY_WEEKS = "1".repeat(20);
-    private static final String ODD_WEEKS = "10101010101010101010";
-    private static final String EVEN_WEEKS = "01010101010101010101";
+    private static final String ALL_WEEKS = "1".repeat(24);
+    private static final String ODD_WEEKS = "101010101010101010101010";
+    private static final String EVEN_WEEKS = "010101010101010101010101";
 
     @Test
     void academicTermTransitionsAndValidationEnforceLifecycleInvariants() {
@@ -147,9 +147,9 @@ class CatalogDomainAndBitmaskTest {
     }
 
     @Test
-    void scheduleBitmaskMatches640HexContractAndDetectsOverlapsIncludingHiBits() {
+    void scheduleBitmaskMatches768HexContractAndDetectsOverlapsIncludingHiBits() {
         ScheduleBitmask empty = ScheduleBitmask.empty();
-        assertThat(empty.toHex()).hasSize(640).isEqualTo("0".repeat(640));
+        assertThat(empty.toHex()).hasSize(768).isEqualTo("0".repeat(768));
         assertThat(empty.conflictsWith(null)).isFalse();
         assertThat(empty.union(null)).isEqualTo(empty);
         assertThat(ScheduleBitmask.fromSlots(null)).isEqualTo(empty);
@@ -157,9 +157,9 @@ class CatalogDomainAndBitmaskTest {
         // Day 6 period 13 occupies bit (5 * 16 + 12) = 92 -> hi word (> 64 bits)
         ScheduleBitmask monP1to3Odd = ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 3, ODD_WEEKS);
         ScheduleBitmask monP1to3Even = ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 3, EVEN_WEEKS);
-        ScheduleBitmask monP3to4All = ScheduleBitmask.fromSlot((short) 1, (short) 3, (short) 2, ALL_TWENTY_WEEKS);
-        ScheduleBitmask satHiWord = ScheduleBitmask.fromSlot((short) 6, (short) 13, (short) 2, ALL_TWENTY_WEEKS);
-        ScheduleBitmask satHiWordOverlap = ScheduleBitmask.fromSlot((short) 6, (short) 14, (short) 2, ALL_TWENTY_WEEKS);
+        ScheduleBitmask monP3to4All = ScheduleBitmask.fromSlot((short) 1, (short) 3, (short) 2, ALL_WEEKS);
+        ScheduleBitmask satHiWord = ScheduleBitmask.fromSlot((short) 6, (short) 13, (short) 2, ALL_WEEKS);
+        ScheduleBitmask satHiWordOverlap = ScheduleBitmask.fromSlot((short) 6, (short) 14, (short) 2, ALL_WEEKS);
 
         assertThat(monP1to3Odd.conflictsWith(monP1to3Even)).isFalse();
         assertThat(monP1to3Odd.conflictsWith(monP3to4All)).isTrue();
@@ -172,19 +172,19 @@ class CatalogDomainAndBitmaskTest {
 
         assertThatThrownBy(() -> ScheduleBitmask.fromHex("short"))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromHex("Z".repeat(640)))
+        assertThatThrownBy(() -> ScheduleBitmask.fromHex("Z".repeat(768)))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 0, (short) 1, (short) 2, ALL_TWENTY_WEEKS))
+        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 0, (short) 1, (short) 2, ALL_WEEKS))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 17, (short) 1, ALL_TWENTY_WEEKS))
+        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 17, (short) 1, ALL_WEEKS))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 15, (short) 3, ALL_TWENTY_WEEKS))
+        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 15, (short) 3, ALL_WEEKS))
             .isInstanceOf(ScheduleValidationException.class);
         assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 2, "101"))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 2, "12" + "0".repeat(18)))
+        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 2, "12" + "0".repeat(22)))
             .isInstanceOf(ScheduleValidationException.class);
-        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 2, "0".repeat(20)))
+        assertThatThrownBy(() -> ScheduleBitmask.fromSlot((short) 1, (short) 1, (short) 2, "0".repeat(24)))
             .isInstanceOf(ScheduleValidationException.class);
     }
 
@@ -205,15 +205,15 @@ class CatalogDomainAndBitmaskTest {
         assertThatThrownBy(() -> section.replaceSchedules(List.of()))
             .isInstanceOf(ScheduleValidationException.class);
         assertThatThrownBy(() -> section.replaceSchedules(List.of(
-            new ScheduleSlotInput((short) 2, (short) 1, (short) 2, ALL_TWENTY_WEEKS, " ")
+            new ScheduleSlotInput((short) 2, (short) 1, (short) 2, ALL_WEEKS, " ")
         ))).isInstanceOf(ScheduleValidationException.class);
         assertThatThrownBy(() -> section.replaceSchedules(List.of(
-            new ScheduleSlotInput((short) 2, (short) 1, (short) 3, ALL_TWENTY_WEEKS, "B1-201"),
-            new ScheduleSlotInput((short) 2, (short) 3, (short) 2, ALL_TWENTY_WEEKS, "B1-202")
+            new ScheduleSlotInput((short) 2, (short) 1, (short) 3, ALL_WEEKS, "B1-201"),
+            new ScheduleSlotInput((short) 2, (short) 3, (short) 2, ALL_WEEKS, "B1-202")
         ))).isInstanceOf(ScheduleValidationException.class);
 
         section.replaceSchedules(List.of(
-            new ScheduleSlotInput((short) 2, (short) 1, (short) 2, ALL_TWENTY_WEEKS, " B1-201 ")
+            new ScheduleSlotInput((short) 2, (short) 1, (short) 2, ALL_WEEKS, " B1-201 ")
         ));
         assertThat(section.publishForRegistration()).isEqualTo(SectionStatus.DRAFT);
         assertThatThrownBy(section::publishForRegistration).isInstanceOf(InvalidSectionStateException.class);
@@ -242,7 +242,7 @@ class CatalogDomainAndBitmaskTest {
 
         CourseSection other = CourseSection.create(termId, course, lecturerId, "CS301-02", 5, 40);
         other.replaceSchedules(List.of(
-            new ScheduleSlotInput((short) 2, (short) 2, (short) 2, ALL_TWENTY_WEEKS, "B1-205")
+            new ScheduleSlotInput((short) 2, (short) 2, (short) 2, ALL_WEEKS, "B1-205")
         ));
         assertThat(section.hasConflictWith(other)).isTrue();
         assertThat(section.hasConflictWith(null)).isFalse();

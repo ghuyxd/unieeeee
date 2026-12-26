@@ -13,7 +13,7 @@ import {
   translateEnrollmentState,
   translateSectionStatus,
 } from '@/shared/lib/formatters';
-import { formatScheduleSlotsVi, formatSlotVi } from '@/shared/lib/scheduleBitmask';
+import { formatScheduleSlotsVi, formatSlotVi, SCHEDULE_WEEKS } from '@/shared/lib/scheduleBitmask';
 import type {
   AcademicTermResponse,
   CourseResponse,
@@ -65,7 +65,7 @@ type FormMode =
 
 const scopeCodes = (text: string) => text.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
 
-const WEEK_INDICES = Array.from({ length: 20 }, (_, idx) => idx);
+const WEEK_INDICES = Array.from({ length: SCHEDULE_WEEKS }, (_, idx) => idx);
 
 export function SectionsTab({
   api,
@@ -322,7 +322,7 @@ export function SectionsTab({
         );
         return null;
       }
-      if (!/^[01]{20}$/.test(slot.weeksMask) || !slot.weeksMask.includes('1')) {
+      if (!/^[01]+$/.test(slot.weeksMask) || slot.weeksMask.length !== SCHEDULE_WEEKS || !slot.weeksMask.includes('1')) {
         setFormValidationError(
           `Khung giờ #${i + 1}: chọn ít nhất một buổi trong học kỳ.`,
         );
@@ -820,10 +820,10 @@ export function SectionsTab({
                         type="button"
                         className="btn btn-sm"
                         onClick={() =>
-                          updateSlotField(index, { weeksMask: WEEKS_MASK_PRESETS.WEEKS_1_20 })
+                          updateSlotField(index, { weeksMask: WEEKS_MASK_PRESETS.WEEKS_ALL })
                         }
                       >
-                        Tuần 1–20
+                        Tuần 1–{SCHEDULE_WEEKS}
                       </button>
                       <button
                         type="button"

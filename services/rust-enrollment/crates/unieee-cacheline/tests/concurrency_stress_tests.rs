@@ -10,7 +10,7 @@ use unieee_domain::{
     CourseId, RuleErrorCode, ScheduleBitmask, SectionId, SectionStatus, StudentId,
 };
 
-const ALL_TWENTY_WEEKS: &str = "11111111111111111111";
+const ALL_WEEKS: &str = "111111111111111111111111";
 
 #[derive(Debug, Clone, Default)]
 struct StudentRamState {
@@ -322,8 +322,8 @@ fn multithread_same_student_serialization_prevents_double_enrollment_and_conflic
 
     let student_id = StudentId::new_v4();
     let course_id = CourseId::new_v4();
-    let mask_a = ScheduleBitmask::from_slot_parts(1, 1, 3, ALL_TWENTY_WEEKS).unwrap();
-    let mask_b = ScheduleBitmask::from_slot_parts(1, 2, 3, ALL_TWENTY_WEEKS).unwrap();
+    let mask_a = ScheduleBitmask::from_slot_parts(1, 1, 3, ALL_WEEKS).unwrap();
+    let mask_b = ScheduleBitmask::from_slot_parts(1, 2, 3, ALL_WEEKS).unwrap();
 
     let students = Arc::new(ShardedMap::<StudentId, StudentRamState>::new());
     students.insert(student_id, StudentRamState::default());
@@ -386,7 +386,7 @@ fn multithread_64_students_racing_for_10_seats_zero_overbooking() {
 
     let course_id = CourseId::new_v4();
     let sec_id = SectionId::new(900);
-    let sec_mask = ScheduleBitmask::from_slot_parts(3, 4, 3, ALL_TWENTY_WEEKS).unwrap();
+    let sec_mask = ScheduleBitmask::from_slot_parts(3, 4, 3, ALL_WEEKS).unwrap();
 
     let students = Arc::new(ShardedMap::<StudentId, StudentRamState>::new());
     let student_ids: Vec<StudentId> = (0..STUDENTS)

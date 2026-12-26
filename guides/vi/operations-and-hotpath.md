@@ -184,7 +184,7 @@ Module `ai_advisor` (`POST /api/v1/ai/advisor/chat`) hỗ trợ hai chế độ 
      - `getMyAcademicSummary` (tiến độ CTK, GPA, môn đã qua/rớt, tình trạng học phí)
      - `getTermPolicySummary` (quy chế đang áp dụng của học kỳ)
      - `searchOpenCourseSections` (lớp đang mở + sĩ số ước tính từ Redis/Catalog)
-     - `validateScheduleCombination` (kiểm tra Bitmask 20x112 & quy chế hoàn toàn xác định)
+     - `validateScheduleCombination` (kiểm tra Bitmask 24x112 & quy chế hoàn toàn xác định)
    - **Guardrails & Bảo vệ Quota:**
      - `studentId` luôn trích xuất trực tiếp từ JWT `SecurityContext`, không bao giờ nhận từ tham số LLM.
      - `PromptInjectionGuardrail` lọc đầu vào (`AI_ADVISOR_MAX_MESSAGE_LENGTH=2000`), còn `ScheduleSuggestionPostValidator` kiểm chứng lại 100% phương án bằng `BitmaskConflictChecker`.

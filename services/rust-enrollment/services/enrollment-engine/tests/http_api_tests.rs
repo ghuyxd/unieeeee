@@ -921,7 +921,7 @@ async fn covers_config_error_branches_api_errors_and_redis_kafka_adapter_helpers
     }
 
     // assemble_preload_dataset and build_replay_records end-to-end
-    let bitmask_hex = ScheduleBitmask::from_slot_parts(1, 1, 2, common::ALL_TWENTY_WEEKS)
+    let bitmask_hex = ScheduleBitmask::from_slot_parts(1, 1, 2, common::ALL_WEEKS)
         .unwrap()
         .to_hex();
     let course_id = CourseId::new_v4();
@@ -1415,7 +1415,7 @@ async fn adapters_pure_helpers_and_dispatchers_work_deterministically() {
     let student_id = StudentId::new_v4();
     let now = Utc::now();
     let policy = common::make_default_policy(term_id, now);
-    let bitmask_hex = ScheduleBitmask::from_slot_parts(1, 1, 3, common::ALL_TWENTY_WEEKS)
+    let bitmask_hex = ScheduleBitmask::from_slot_parts(1, 1, 3, common::ALL_WEEKS)
         .unwrap()
         .to_hex();
 

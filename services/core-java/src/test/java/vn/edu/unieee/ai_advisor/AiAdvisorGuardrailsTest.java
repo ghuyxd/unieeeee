@@ -47,7 +47,7 @@ import vn.edu.unieee.registration.dto.EnrollmentPolicyResponse;
 
 class AiAdvisorGuardrailsTest {
 
-    private static final String ALL_WEEKS = "11111111111111111111";
+    private static final String ALL_WEEKS = "111111111111111111111111";
 
     private final ReadOnlyToolGuardrail toolGuardrail = new ReadOnlyToolGuardrail();
     private final PromptInjectionGuardrail promptGuardrail = new PromptInjectionGuardrail();

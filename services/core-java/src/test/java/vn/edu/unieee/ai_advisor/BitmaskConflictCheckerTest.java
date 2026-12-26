@@ -16,9 +16,9 @@ import vn.edu.unieee.catalog.dto.ScheduleSlotResponse;
 
 class BitmaskConflictCheckerTest {
 
-    private static final String ALL_WEEKS = "11111111111111111111";
-    private static final String ODD_WEEKS = "10101010101010101010";
-    private static final String EVEN_WEEKS = "01010101010101010101";
+    private static final String ALL_WEEKS = "111111111111111111111111";
+    private static final String ODD_WEEKS = "101010101010101010101010";
+    private static final String EVEN_WEEKS = "010101010101010101010101";
 
     private final BitmaskConflictChecker checker = new BitmaskConflictChecker();
 
@@ -76,7 +76,7 @@ class BitmaskConflictCheckerTest {
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> ScheduleBitmaskValue.fromSlot((short) 2, (short) 1, (short) 2, "1111111111111111111x"))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ScheduleBitmaskValue.fromSlot((short) 2, (short) 1, (short) 2, "00000000000000000000"))
+        assertThatThrownBy(() -> ScheduleBitmaskValue.fromSlot((short) 2, (short) 1, (short) 2, "000000000000000000000000"))
             .isInstanceOf(IllegalArgumentException.class);
     }
 

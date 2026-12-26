@@ -1,5 +1,6 @@
 import type { ScheduleSlotResponse as Slot, CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
 import { slotsConflict } from '@/shared/lib/scheduleBitmask';
+import { WEEKS_MASK_PRESETS } from '../operationsHelpers';
 
 export interface PlanItem {
   id: string;
@@ -86,7 +87,7 @@ export function newRow(term: string, items: PlanItem[], used: string[], capacity
     lecturerId: source?.lecturerId ?? '', capacity: source?.capacity ?? capacity,
     manual: source?.manual,
     slots: source ? source.slots.map(s => ({ ...s })) :
-      [{ dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: '1'.repeat(15) + '00000', roomCode: '' }],
+      [{ dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: WEEKS_MASK_PRESETS.WEEKS_1_15, roomCode: '' }],
   };
 }
 

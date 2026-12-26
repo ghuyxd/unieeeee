@@ -11,7 +11,7 @@ const profile = {
   id: 'g1', lecturerCode: 'GV01', departmentCode: 'CB', fullName: 'Trần An',
   academicTitle: 'TS.', visiting: true, status: 'ACTIVE',
 };
-const slot = { roomCode: 'A1', dayOfWeek: 1, startPeriod: 2, periodCount: 3, weeksMask: '10'.repeat(10) };
+const slot = { roomCode: 'A1', dayOfWeek: 1, startPeriod: 2, periodCount: 3, weeksMask: '10'.repeat(12) };
 const empty: CourseSectionSummaryResponse = {
   id: 1, lecturerId: null, termId: 't1', sectionCode: 'GT01', courseName: 'Giải tích', courseCode: 'GT',
   courseId: 'c1', status: 'OPEN', credits: 3, minCapacity: 1, maxCapacity: 30, enrolledCount: 0,
@@ -29,7 +29,7 @@ describe('Teaching and scheduling', () => {
   it('checks room, lecturer, week and duration for suggested starts', () => {
     const busy = timetableConstraints([assigned], undefined, profile.id, []);
     expect(busy(slot)).toContain('TA01');
-    expect(busy({ ...slot, weeksMask: '01'.repeat(10) })).toBeNull();
+    expect(busy({ ...slot, weeksMask: '01'.repeat(12) })).toBeNull();
     expect(timetableConstraints([assigned], 2, profile.id, [])(slot)).toBeNull();
     expect(timetableConstraints([assigned], undefined, '', [])({ ...slot, roomCode: ' b1 ' })).toContain('Phòng');
     expect(suggestSlots(slot, busy)[0]).toEqual({ ...slot, startPeriod: 5 });

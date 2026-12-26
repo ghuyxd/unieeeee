@@ -73,20 +73,20 @@ class AccountModuleIntegrationTest {
         var teacher = jwt().jwt(j -> j.subject(guest.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
         var other = jwt().jwt(j -> j.subject(staff.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
         var admin = jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
-        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A1");
+        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(12), "A1");
         var section = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), null, "S-" + suffix, 1, 40, List.of(slot)));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), null, "Busy-" + suffix, 1, 40, List.of(
-                new ScheduleSlotRequest((short) 1, (short) 2, (short) 2, "1".repeat(20), " a1 ")))))
+                new ScheduleSlotRequest((short) 1, (short) 2, (short) 2, "1".repeat(24), " a1 ")))))
             .hasMessageContaining("S-" + suffix);
         var even = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), staff.id(), "Even-" + suffix, 1, 40, List.of(
-                new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "01".repeat(10), "A1"))));
+                new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "01".repeat(12), "A1"))));
         assertThat(even.lecturerDisplayName()).isEqualTo("ThS. Bình");
         var overlapping = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), null, "Alt-" + suffix, 1, 40, List.of(
-                new ScheduleSlotRequest((short) 1, (short) 2, (short) 1, "1".repeat(20), "B2"))));
+                new ScheduleSlotRequest((short) 1, (short) 2, (short) 1, "1".repeat(24), "B2"))));
         String mine = "/api/v1/lecturers/me/teaching-requests";
         String apply = mine + "/sections/" + section.id();
         String review = "/api/v1/admin/teaching-requests";
@@ -139,7 +139,7 @@ class AccountModuleIntegrationTest {
             "G" + suffix, "An", "g" + suffix + "@test.vn", "CB", "ThS.", "Password123!"));
         var teacher = jwt().jwt(j -> j.subject(staff.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
         var admin = jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
-        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A1");
+        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(12), "A1");
         var section = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), null, "S-" + suffix, 1, 40, List.of(slot)));
         String mine = "/api/v1/lecturers/me/teaching-requests";
@@ -151,7 +151,7 @@ class AccountModuleIntegrationTest {
         String data = mockMvc.perform(get(mine).param("termId", term.id().toString()).with(teacher))
             .andExpect(jsonPath("$[0].status").value("PENDING")).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(data, "$[0].id");
-        var moved = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A2");
+        var moved = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(12), "A2");
         catalogFacade.updateSection(section.id(), new vn.edu.unieee.catalog.dto.UpdateCourseSectionRequest(
             null, 1, 45, List.of(moved)));
         mockMvc.perform(post(review + "/" + id + "/approve").with(admin)).andExpect(status().isConflict());
@@ -218,7 +218,7 @@ class AccountModuleIntegrationTest {
             "SEC-GV-" + suffix,
             5,
             40,
-            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(20), "B1-101"))
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(24), "B1-101"))
         ));
 
         Jwt lecturerJwt = Jwt.withTokenValue("mock-gv")

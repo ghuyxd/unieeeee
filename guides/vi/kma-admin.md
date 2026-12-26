@@ -54,7 +54,7 @@ Chọn **Xếp lịch theo ngày** tại từng lớp trong **Kế hoạch học
 2. Bấm vào một ngày trên lịch tháng. Chọn **Sửa buổi** để thay đổi phòng, tiết hoặc **Ngày học sau khi sửa**. Ví dụ, chuyển riêng buổi thứ Tư 16/09 sang thứ Sáu 18/09 rồi bấm **Cập nhật buổi học**. Các thứ Tư còn lại giữ nguyên. Bấm **Bỏ buổi** để nghỉ một buổi hoặc **Thêm buổi học** để lên lịch học bù. Có thể học nhiều buổi trong cùng một ngày nếu các tiết không trùng nhau.
 3. Kiểm tra số buổi, tổng số tiết và lịch theo khóa. **Hoàn tác lần chỉnh cuối** dùng được trong khi đang mở lịch. Gợi ý tự động giữ nguyên lịch đã áp dụng bằng lịch ngày. Bấm **Lưu … lớp nháp**, **Lưu lớp học phần** hoặc **Cập nhật lớp học phần** để ghi thay đổi vào hệ thống.
 
-Tuần 1 bắt đầu vào thứ Hai của tuần chứa ngày bắt đầu học kỳ. Lịch tháng chỉ cho chọn ngày thuộc học kỳ, tối đa đến hết Chủ nhật tuần 20. Với học kỳ qua năm mới, dùng danh sách tháng và năm hoặc các nút mũi tên để chuyển tháng. Tiết học từ 1 đến 16, tính cả hai đầu. Khi lọc thời khóa biểu theo tuần, sinh viên và giảng viên thấy ngày tương ứng trong từng cột.
+Tuần 1 bắt đầu vào thứ Hai của tuần chứa ngày bắt đầu học kỳ. Lịch tháng chỉ cho chọn ngày thuộc học kỳ, tối đa đến hết Chủ nhật tuần 24. Với học kỳ qua năm mới, dùng danh sách tháng và năm hoặc các nút mũi tên để chuyển tháng. Tiết học từ 1 đến 16, tính cả hai đầu. Khi lọc thời khóa biểu theo tuần, sinh viên và giảng viên thấy ngày tương ứng trong từng cột.
 
 ## Đối tượng đăng ký và ngoại lệ
 

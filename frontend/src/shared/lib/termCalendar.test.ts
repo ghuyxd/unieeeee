@@ -9,8 +9,8 @@ it('maps partial weeks across New Year and keeps inclusive endpoints', () => {
   expect(cal.dateAt(1, 1)).toBe('2026-12-28');
   const slots = addDates(cal, [], ['2026-12-30', '2027-01-03', '2027-01-13'], morning);
   expect(slots).toMatchObject([
-    { dayOfWeek: 3, periodCount: 3, weeksMask: '101' + '0'.repeat(17) },
-    { dayOfWeek: 7, periodCount: 3, weeksMask: '1' + '0'.repeat(19) },
+    { dayOfWeek: 3, periodCount: 3, weeksMask: '101' + '0'.repeat(21) },
+    { dayOfWeek: 7, periodCount: 3, weeksMask: '1' + '0'.repeat(23) },
   ]);
   expect(addDates(cal, slots, ['2027-01-03'], morning)).toEqual(slots);
   expect(() => addDates(cal, slots, ['2027-01-14'], morning)).toThrow(/ngoài/);
@@ -37,7 +37,7 @@ it('changes only one meeting and checks conflicts using the registration bitmask
 it('handles leap days and the last encodable Sunday', () => {
   const leap = termCalendar({ startDate: '2028-02-28', endDate: '2028-12-31' });
   expect(leap.dates[1]).toBe('2028-02-29');
-  expect(leap.dates).toHaveLength(140);
-  expect(addDates(leap, [], [leap.end], morning)[0].weeksMask).toBe('0'.repeat(19) + '1');
-  expect(() => addDates(leap, [], [leap.dateAt(21, 1)], morning)).toThrow();
+  expect(leap.dates).toHaveLength(168);
+  expect(addDates(leap, [], [leap.end], morning)[0].weeksMask).toBe('0'.repeat(23) + '1');
+  expect(() => addDates(leap, [], [leap.dateAt(25, 1)], morning)).toThrow();
 });

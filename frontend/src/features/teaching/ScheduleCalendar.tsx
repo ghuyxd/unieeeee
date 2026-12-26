@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import type { ScheduleSlotResponse as Slot } from '@/shared/lib/types';
-import { getDayLabelVi } from '@/shared/lib/scheduleBitmask';
+import { getDayLabelVi, SCHEDULE_WEEKS } from '@/shared/lib/scheduleBitmask';
 import {
   addDates, displayDate, onDate, removeDate, shiftDate, termCalendar, weekday, type TermDates,
 } from '@/shared/lib/termCalendar';
@@ -128,7 +128,7 @@ function CalendarEditor({ term, slots, onChange }: Props) {
       </div>
       <p>Chọn ngày để chỉnh từng buổi. Số dưới ngày là tiết học.</p>
       <p>Tuần 1 từ thứ Hai {displayDate(cal.dateAt(1, 1))}. Xếp lịch từ {displayDate(cal.start)} đến {displayDate(cal.end)}.</p>
-      {cal.end < term.endDate && <div className="teaching-warning">Học kỳ dài hơn 20 tuần. Hệ thống chỉ hỗ trợ đến hết tuần 20.</div>}
+      {cal.end < term.endDate && <div className="teaching-warning">Học kỳ dài hơn {SCHEDULE_WEEKS} tuần. Hệ thống chỉ hỗ trợ đến hết tuần {SCHEDULE_WEEKS}.</div>}
     </div>
     <div className="sc-controls">
       <div className="sc-row">

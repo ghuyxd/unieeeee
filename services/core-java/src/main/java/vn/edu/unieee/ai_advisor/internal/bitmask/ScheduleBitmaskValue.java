@@ -5,12 +5,12 @@ import java.util.Collection;
 import vn.edu.unieee.catalog.dto.ScheduleSlotResponse;
 
 /**
- * 20-week x 112-bit (7 days x 16 periods) immutable schedule bitmask.
- * Uses the exact 640-character big-endian hex layout shared with catalog and Rust.
+ * 24-week x 112-bit (7 days x 16 periods) immutable schedule bitmask.
+ * Uses the exact 768-character big-endian hex layout shared with catalog and Rust.
  */
 public final class ScheduleBitmaskValue {
 
-    public static final int WEEKS = 20;
+    public static final int WEEKS = 24;
     public static final int DAYS_PER_WEEK = 7;
     public static final int PERIODS_PER_DAY = 16;
     public static final int HEX_LENGTH = WEEKS * 32;
@@ -158,7 +158,7 @@ public final class ScheduleBitmaskValue {
             throw new IllegalArgumentException("Period range must stay within 1..16");
         }
         if (weeksMask == null || weeksMask.length() != WEEKS) {
-            throw new IllegalArgumentException("Weeks mask must be 20 characters");
+            throw new IllegalArgumentException("Weeks mask must be 24 characters");
         }
         boolean hasActiveWeek = false;
         for (int i = 0; i < WEEKS; i++) {

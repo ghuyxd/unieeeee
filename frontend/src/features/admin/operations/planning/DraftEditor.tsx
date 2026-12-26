@@ -1,4 +1,5 @@
 import { ScheduleCalendar } from '@/features/teaching/ScheduleCalendar';
+import { SCHEDULE_WEEKS } from '@/shared/lib/scheduleBitmask';
 import { termCalendar } from '@/shared/lib/termCalendar';
 import { useState } from 'react';
 import type { AcademicTermResponse, CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
@@ -167,7 +168,7 @@ export function DraftEditor({ initial, term, items, sections: all, reserved, lec
                   <label>Tuần học<select className="select" value={slot.weeksMask}
                     onChange={e => quick({ weeksMask: e.target.value })}>
                     <option value={WEEKS_MASK_PRESETS.WEEKS_1_15}>Tuần 1–15</option>
-                    <option value={WEEKS_MASK_PRESETS.WEEKS_1_20}>Tuần 1–20</option>
+                    <option value={WEEKS_MASK_PRESETS.WEEKS_ALL}>Tuần 1–{SCHEDULE_WEEKS}</option>
                     <option value={WEEKS_MASK_PRESETS.WEEKS_ODD}>Tuần lẻ</option>
                     <option value={WEEKS_MASK_PRESETS.WEEKS_EVEN}>Tuần chẵn</option>
                   </select></label>

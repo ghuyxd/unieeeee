@@ -302,7 +302,7 @@ describe('Student Portal', () => {
         preloadedSectionIds.push(id);
         return jsonResponse({
           ...SECTIONS.find((s) => s.id === id),
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: [],
         });
@@ -453,7 +453,7 @@ describe('Student Portal', () => {
       if (url === '/api/v1/sections/101') {
         return jsonResponse({
           ...SECTIONS[1],
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: [],
         });
@@ -575,7 +575,7 @@ describe('Student Portal', () => {
       if (url === '/api/v1/sections/101') {
         return jsonResponse({
           ...SECTIONS[1],
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: [],
         });
@@ -758,7 +758,7 @@ describe('Student Portal', () => {
                       dayOfWeek: 2,
                       startPeriod: 1,
                       periodCount: 3,
-                      weeksMask: '1'.repeat(20),
+                      weeksMask: '1'.repeat(24),
                       roomCode: 'H1-201',
                     },
                   ],
@@ -866,14 +866,14 @@ describe('Student Portal', () => {
       if (url === '/api/v1/sections/100') {
         return jsonResponse({
           ...SECTIONS[0],
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: [
             {
               dayOfWeek: 1,
               startPeriod: 1,
               periodCount: 2,
-              weeksMask: '1'.repeat(20),
+              weeksMask: '1'.repeat(24),
               roomCode: 'A101',
             },
           ],
@@ -933,14 +933,14 @@ describe('Student Portal', () => {
       if (url === '/api/v1/sections/100') {
         return jsonResponse({
           ...SECTIONS[0],
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: [
             {
               dayOfWeek: 2,
               startPeriod: 3,
               periodCount: 2,
-              weeksMask: '1'.repeat(20),
+              weeksMask: '1'.repeat(24),
               roomCode: 'B202',
             },
           ],

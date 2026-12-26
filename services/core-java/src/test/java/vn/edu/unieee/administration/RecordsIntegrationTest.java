@@ -86,8 +86,8 @@ class RecordsIntegrationTest {
         var demand = plans.read(term).items().stream().filter(i -> i.id().equals(item)).findFirst().orElseThrow();
         assertThat(demand.studentCount()).isEqualTo(1);
         assertThat(demand.wishCount()).isEqualTo(1);
-        var a = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(20),"P1"));
-        var b = List.of(new ScheduleSlotRequest((short)2,(short)4,(short)3,"1".repeat(20),"P2"));
+        var a = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(24),"P1"));
+        var b = List.of(new ScheduleSlotRequest((short)2,(short)4,(short)3,"1".repeat(24),"P2"));
         var ids = plans.schedule(term,List.of(
             new TermPlanController.Draft(List.of(item),"MULTI-MULT-01",null,35,a),
             new TermPlanController.Draft(List.of(item),"MULTI-MULT-02",null,35,b)));
@@ -124,7 +124,7 @@ class RecordsIntegrationTest {
         var slots = new java.util.StringJoiner(",");
         for (int i = 0; i < 21; i++) {
             int week = i / 3;
-            String mask = "0".repeat(week) + "1" + "0".repeat(19-week);
+            String mask = "0".repeat(week) + "1" + "0".repeat(23-week);
             slots.add("""
                 {"dayOfWeek":%d,"startPeriod":1,"periodCount":3,"weeksMask":"%s","roomCode":"P%d"}
                 """.formatted(1 + (i % 3) * 2, mask, i));
@@ -136,9 +136,9 @@ class RecordsIntegrationTest {
                 """.formatted(item,slots))).andExpect(status().isCreated());
         var section = catalog.listSectionsByTermAuthoritative(term).getFirst();
         assertThat(section.schedules()).hasSize(21);
-        var nextWeek = new ScheduleSlotRequest((short)1,(short)1,(short)3,"01"+"0".repeat(18),"P0");
+        var nextWeek = new ScheduleSlotRequest((short)1,(short)1,(short)3,"01"+"0".repeat(22),"P0");
         plans.schedule(term,List.of(new TermPlanController.Draft(List.of(item),"CAL-2",null,30,List.of(nextWeek))));
-        var firstWeek = new ScheduleSlotRequest((short)1,(short)3,(short)1,"1"+"0".repeat(19),"P0");
+        var firstWeek = new ScheduleSlotRequest((short)1,(short)3,(short)1,"1"+"0".repeat(23),"P0");
         assertThatThrownBy(() -> plans.schedule(term,List.of(
             new TermPlanController.Draft(List.of(item),"CAL-3",null,30,List.of(firstWeek)))))
             .hasMessageContaining("CAL-1");
@@ -162,7 +162,7 @@ class RecordsIntegrationTest {
                 """.formatted(ct,at,old))).andExpect(status().isNoContent());
         plans.add(term,List.of(ct));
         assertThat(plans.read(term).items().stream().filter(TermPlanService.Item::planned)).hasSize(3);
-        var slots = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(20),"A1"));
+        var slots = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(24),"A1"));
         var draft = new TermPlanController.Draft(List.of(ct,at),"SH-01",null,45,slots);
         var other = new TermPlanController.Draft(List.of(at),"SH-02",null,50,slots);
         assertThatThrownBy(() -> plans.schedule(term,List.of(draft,other))).hasMessageContaining("SH-01");
@@ -175,7 +175,7 @@ class RecordsIntegrationTest {
         mvc.perform(post(path+"/drafts").with(admin).contentType(MediaType.APPLICATION_JSON)
             .content("""
                 {"drafts":[{"itemIds":["%s","%s"],"code":"SH-01","capacity":45,"slots":[
-                  {"dayOfWeek":1,"startPeriod":1,"periodCount":3,"weeksMask":"11111111111111111111","roomCode":"A1"}
+                  {"dayOfWeek":1,"startPeriod":1,"periodCount":3,"weeksMask":"111111111111111111111111","roomCode":"A1"}
                 ]}]}
                 """.formatted(ct,at))).andExpect(status().isCreated());
         var id = catalog.listSectionsByTermAuthoritative(term).getFirst().id();
@@ -308,7 +308,7 @@ class RecordsIntegrationTest {
             LocalDate.of(2026,9,1),LocalDate.of(2027,1,1)));
         var course=catalog.createCourse(new CreateCourseRequest("ENG","English",3,"CB"));
         var section=catalog.createSection(new CreateCourseSectionRequest(term.id(),course.id(),null,"ENG1",0,50,
-            List.of(new ScheduleSlotRequest((short)2,(short)1,(short)3,"11111111111111100000","A1"))));
+            List.of(new ScheduleSlotRequest((short)2,(short)1,(short)3,"111111111111111000000000","A1"))));
         var id=String.valueOf(section.id());
         var key=term.id().toString();
         assertThat(records.tryChange(TERM,key,ARCHIVE).error()).isNotNull();

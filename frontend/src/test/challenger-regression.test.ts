@@ -339,44 +339,44 @@ describe('Gate 2 Empirical Challenger Probes', () => {
   });
 
   describe('2. Schedule Bitmask Differential Check vs ScheduleBitmask.java', () => {
-    it('matches Java ScheduleBitmask bit-for-bit at Sunday Period 16, Day 4/5 hi-lo boundary, and Week 20', () => {
+    it('matches Java ScheduleBitmask bit-for-bit at Sunday Period 16, Day 4/5 hi-lo boundary, and Week 24', () => {
       // Day 7 (Chủ nhật), Period 16 -> bit = (7-1)*16 + (16-1) = 111 -> hi = 1n << 47n = 0x0000800000000000, lo = 0
-      const sunP16W20 = encodeScheduleSlotsToHex([
-        { dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(19) + '1' },
+      const sunP16W24 = encodeScheduleSlotsToHex([
+        { dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(23) + '1' },
       ]);
-      expect(sunP16W20).toHaveLength(SCHEDULE_HEX_LENGTH);
-      expect(sunP16W20.slice(0, 19 * 32)).toBe('0'.repeat(19 * 32));
-      expect(sunP16W20.slice(19 * 32)).toBe('0000800000000000' + '0000000000000000');
+      expect(sunP16W24).toHaveLength(SCHEDULE_HEX_LENGTH);
+      expect(sunP16W24.slice(0, 23 * 32)).toBe('0'.repeat(23 * 32));
+      expect(sunP16W24.slice(23 * 32)).toBe('0000800000000000' + '0000000000000000');
 
-      const decodedSun = decodeScheduleBitmaskHex(sunP16W20);
-      expect(decodedSun[19]).toBe(1n << 111n);
+      const decodedSun = decodeScheduleBitmaskHex(sunP16W24);
+      expect(decodedSun[23]).toBe(1n << 111n);
 
       // Day 4 (Thứ 5), Period 16 -> bit = 3*16 + 15 = 63 -> lo = 0x8000000000000000, hi = 0
       // Day 5 (Thứ 6), Period 1 -> bit = 4*16 + 0 = 64 -> hi = 0x0000000000000001, lo = 0
       const boundaryHex = encodeScheduleSlotsToHex([
-        { dayOfWeek: 4, startPeriod: 16, periodCount: 1, weeksMask: '1' + '0'.repeat(19) },
-        { dayOfWeek: 5, startPeriod: 1, periodCount: 1, weeksMask: '1' + '0'.repeat(19) },
+        { dayOfWeek: 4, startPeriod: 16, periodCount: 1, weeksMask: '1' + '0'.repeat(23) },
+        { dayOfWeek: 5, startPeriod: 1, periodCount: 1, weeksMask: '1' + '0'.repeat(23) },
       ]);
       expect(boundaryHex.slice(0, 32)).toBe('0000000000000001' + '8000000000000000');
-      expect(hasBitmaskConflict(sunP16W20, boundaryHex)).toBe(false);
+      expect(hasBitmaskConflict(sunP16W24, boundaryHex)).toBe(false);
 
-      // Same slot on Week 20 conflicts
+      // Same slot on Week 24 conflicts
       const sunP16All = encodeScheduleSlotsToHex([
-        { dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(20) },
+        { dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(24) },
       ]);
-      expect(hasBitmaskConflict(sunP16W20, sunP16All)).toBe(true);
+      expect(hasBitmaskConflict(sunP16W24, sunP16All)).toBe(true);
       expect(
         slotsConflict(
-          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(19) + '1' }],
-          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(20) }],
-          20,
+          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(23) + '1' }],
+          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(24) }],
+          24,
         ),
       ).toBe(true);
       expect(
         slotsConflict(
-          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(19) + '1' }],
-          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(20) }],
-          19,
+          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '0'.repeat(23) + '1' }],
+          [{ dayOfWeek: 7, startPeriod: 16, periodCount: 1, weeksMask: '1'.repeat(24) }],
+          23,
         ),
       ).toBe(false);
     });
@@ -395,14 +395,14 @@ describe('Gate 2 Empirical Challenger Probes', () => {
                   dayOfWeek: 1,
                   startPeriod: 1,
                   periodCount: 3,
-                  weeksMask: '10101010101010101010',
+                  weeksMask: '101010101010101010101010',
                   roomCode: 'A101',
                 },
                 {
                   dayOfWeek: 1,
                   startPeriod: 1,
                   periodCount: 3,
-                  weeksMask: '01010101010101010101',
+                  weeksMask: '010101010101010101010101',
                   roomCode: 'B202',
                 },
               ],
@@ -645,7 +645,7 @@ describe('Gate 2 Empirical Challenger Probes', () => {
             availableSeats: 40,
             status: 'OPEN',
             cancelReason: null,
-            scheduleBitmaskHex: '0'.repeat(640),
+            scheduleBitmaskHex: '0'.repeat(768),
             schedules: [],
           });
         }

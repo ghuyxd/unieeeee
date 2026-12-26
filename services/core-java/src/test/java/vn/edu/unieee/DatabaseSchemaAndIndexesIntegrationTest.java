@@ -81,7 +81,7 @@ class DatabaseSchemaAndIndexesIntegrationTest {
         UUID termId = UUID.randomUUID();
         UUID courseId = UUID.randomUUID();
         UUID studentId = UUID.randomUUID();
-        String zeroMask = "0".repeat(640);
+        String zeroMask = "0".repeat(768);
 
         jdbcTemplate.update(
             "INSERT INTO catalog.academic_terms (id, code, name, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, ?)",

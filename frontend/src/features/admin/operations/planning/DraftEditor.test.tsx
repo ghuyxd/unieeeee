@@ -76,7 +76,7 @@ it('updates just the changed saved class, preserving its identity and the other 
   const save = vi.fn();
   const rows = createRows(term.code, [item], [], false, { '1': { count: 2, capacity: 35 } });
   const initial = rows.map((row, i) => ({ ...row, sectionId: i + 1, manual: true,
-    slots: [{ ...row.slots[0], roomCode: 'P' + i, weeksMask: '1' + '0'.repeat(19) }] }));
+    slots: [{ ...row.slots[0], roomCode: 'P' + i, weeksMask: '1' + '0'.repeat(23) }] }));
   render(<DraftEditor term={term} initial={initial} items={[item]} sections={[]}
     reserved={[]} lecturers={[]} busy={false} cancel={vi.fn()} save={save} />);
   expect(screen.getByDisplayValue('HK-GT-01')).toHaveAttribute('readonly');

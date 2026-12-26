@@ -136,17 +136,17 @@ pub enum ScheduleError {
     InvalidStartPeriod(u8),
     #[error("period_count={period_count} starting at {start_period} exceeds 16 periods per day")]
     InvalidPeriodRange { start_period: u8, period_count: u8 },
-    #[error("weeks_mask must be exactly 20 chars of '0'/'1' with at least one '1', got {0:?}")]
+    #[error("weeks_mask must be exactly 24 chars of '0'/'1' with at least one '1', got {0:?}")]
     InvalidWeeksMask(String),
-    #[error("weeks_bits must be non-zero and fit within 20 weeks, got {0:#x}")]
+    #[error("weeks_bits must be non-zero and fit within 24 weeks, got {0:#x}")]
     InvalidWeeksBits(u32),
-    #[error("schedule bitmask hex must be exactly 640 chars, got {0}")]
+    #[error("schedule bitmask hex must be exactly 768 chars, got {0}")]
     InvalidHexLength(usize),
     #[error("invalid hex digit at week {week} chunk {chunk:?}")]
     InvalidHexCharacter { week: usize, chunk: String },
     #[error("upper unused bits (112..128) must be zero at week {week}, value {word:#034x}")]
     UnusedUpperBitsSet { week: usize, word: u128 },
-    #[error("week index must be within 0..20, got {0}")]
+    #[error("week index must be within 0..24, got {0}")]
     InvalidWeekIndex(usize),
     #[error("buffer gap must be between 0 and 4 periods, got {0}")]
     InvalidBufferGap(u8),

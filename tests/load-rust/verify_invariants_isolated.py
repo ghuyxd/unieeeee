@@ -5,7 +5,7 @@ Requires NO Core-Java and NO Keycloak:
   - Drains Kafka consumer groups (`unieee-rust-bench-writer` & `unieee-rust-bench-engine`) to lag=0
   - Verifies 0% overbooking in PostgreSQL & RAM enrollment-engine
   - Verifies 0 duplicate active course enrollments per student
-  - Verifies 0 20-week schedule bitmask conflicts across all CONFIRMED enrollments
+  - Verifies 0 24-week schedule bitmask conflicts across all CONFIRMED enrollments
   - Verifies 0 3-way reconciliation drift (`course_sections.enrolled_count` vs `enrollment_events`)
   - Verifies 0 RAM-vs-PostgreSQL seat drift and 0 DLQ events
 """

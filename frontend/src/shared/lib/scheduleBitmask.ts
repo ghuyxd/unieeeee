@@ -1,9 +1,9 @@
-export const SCHEDULE_WEEKS = 20;
+export const SCHEDULE_WEEKS = 24;
 export const SCHEDULE_DAYS_PER_WEEK = 7;
 export const SCHEDULE_PERIODS_PER_DAY = 16;
 export const SCHEDULE_HEX_LENGTH = SCHEDULE_WEEKS * 32;
 
-const HEX_PATTERN = /^[0-9a-fA-F]{640}$/;
+const HEX_PATTERN = /^[0-9a-fA-F]{768}$/;
 
 export interface ScheduleSlotLike {
   dayOfWeek: number;
@@ -28,8 +28,8 @@ export function getDayLabelVi(dayOfWeek: number): string {
 }
 
 /**
- * Decodes a 640-character big-endian hex string (compatible with ScheduleBitmask.java
- * and Rust [u128; 20]) into an array of 20 112-bit week bitmasks (`bigint`).
+ * Decodes a 768-character big-endian hex string (compatible with ScheduleBitmask.java
+ * and Rust [u128; 24]) into an array of 24 112-bit week bitmasks (`bigint`).
  */
 export function decodeScheduleBitmaskHex(hex: string): bigint[] {
   if (!HEX_PATTERN.test(hex)) {

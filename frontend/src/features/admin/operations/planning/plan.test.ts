@@ -27,11 +27,11 @@ it('respects existing classes in a different course and allows alternating weeks
   const existing = {
     id: 50, termId: 't1', courseId: 'c1', courseCode: 'GT', courseName: 'GT', sectionCode: 'A', credits: 3,
     minCapacity: 0, maxCapacity: 30, enrolledCount: 0, availableSeats: 30, status: 'OPEN' as const,
-    lecturerId: null, schedules: [{ ...rows[0].slots[0], roomCode: 'P1', weeksMask: '10'.repeat(10) }],
+    lecturerId: null, schedules: [{ ...rows[0].slots[0], roomCode: 'P1', weeksMask: '10'.repeat(12) }],
   };
   const catalog = [{ ...math, sectionIds: [50] }, english];
   expect(arrange(rows, ['P2'], [existing], catalog)[0].slots[0].dayOfWeek).toBe(2);
-  rows[0].slots[0].weeksMask = '01'.repeat(10);
+  rows[0].slots[0].weeksMask = '01'.repeat(12);
   expect(arrange(rows, ['P1'], [existing], catalog)[0].slots[0].dayOfWeek).toBe(1);
 });
 

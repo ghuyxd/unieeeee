@@ -239,7 +239,7 @@ export default function StudentTimetablePage() {
         <div>
           <h1>Thời khóa biểu</h1>
           <p className="page-subtitle">
-            Lịch học chi tiết theo 20 tuần học và danh sách lớp học phần đã ghi danh trong học kỳ.
+            Lịch học chi tiết theo 24 tuần học và danh sách lớp học phần đã ghi danh trong học kỳ.
           </p>
         </div>
 

@@ -86,7 +86,7 @@ const SECTIONS = [
     enrolledCount: 38,
     availableSeats: 12,
     status: 'OPEN',
-    scheduleBitmaskHex: '0'.repeat(640),
+    scheduleBitmaskHex: '0'.repeat(768),
     cancelReason: null,
     schedules: [
       {
@@ -94,7 +94,7 @@ const SECTIONS = [
         dayOfWeek: 1,
         startPeriod: 1,
         periodCount: 3,
-        weeksMask: '1'.repeat(15) + '0'.repeat(5),
+        weeksMask: '1'.repeat(15) + '0'.repeat(9),
         roomCode: 'H1-301',
       },
     ],
@@ -113,7 +113,7 @@ const SECTIONS = [
     enrolledCount: 4,
     availableSeats: 36,
     status: 'CANCELLED',
-    scheduleBitmaskHex: '0'.repeat(640),
+    scheduleBitmaskHex: '0'.repeat(768),
     cancelReason: 'Không đủ sĩ số tối thiểu',
     schedules: [],
   },

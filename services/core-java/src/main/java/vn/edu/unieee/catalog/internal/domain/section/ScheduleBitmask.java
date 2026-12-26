@@ -5,12 +5,12 @@ import java.util.Collection;
 import vn.edu.unieee.catalog.internal.exception.ScheduleValidationException;
 
 /**
- * 20-week x 112-bit (7 days x 16 periods) immutable schedule bitmask.
- * Compatible with Rust's [u128; 20] representation via 640-character big-endian hex string.
+ * 24-week x 112-bit (7 days x 16 periods) immutable schedule bitmask.
+ * Compatible with Rust's [u128; 24] representation via 768-character big-endian hex string.
  */
 public final class ScheduleBitmask {
 
-    public static final int WEEKS = 20;
+    public static final int WEEKS = 24;
     public static final int DAYS_PER_WEEK = 7;
     public static final int PERIODS_PER_DAY = 16;
     public static final int HEX_LENGTH = WEEKS * 32;
@@ -144,7 +144,7 @@ public final class ScheduleBitmask {
             throw new ScheduleValidationException("INVALID_PERIOD_RANGE", "Period range must stay within 1..16");
         }
         if (weeksMask == null || weeksMask.length() != WEEKS) {
-            throw new ScheduleValidationException("INVALID_WEEKS_MASK", "Weeks mask must be 20 characters");
+            throw new ScheduleValidationException("INVALID_WEEKS_MASK", "Weeks mask must be 24 characters");
         }
         boolean hasActiveWeek = false;
         for (int i = 0; i < WEEKS; i++) {

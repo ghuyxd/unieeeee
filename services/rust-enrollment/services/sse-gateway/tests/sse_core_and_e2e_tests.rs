@@ -402,7 +402,8 @@ async fn end_to_end_register_confirm_drop_and_revert_reach_sse_clients() {
                 max_capacity: 5,
                 enrolled_count: 0,
                 status: SectionStatus::Open,
-                bitmask: ScheduleBitmask::from_slot_parts(1, 1, 2, "11111111111111111111").unwrap(),
+                bitmask: ScheduleBitmask::from_slot_parts(1, 1, 2, "111111111111111111111111")
+                    .unwrap(),
             },
             SectionMeta {
                 section_id: sec_revert,
@@ -414,7 +415,8 @@ async fn end_to_end_register_confirm_drop_and_revert_reach_sse_clients() {
                 max_capacity: 2,
                 enrolled_count: 1,
                 status: SectionStatus::Open,
-                bitmask: ScheduleBitmask::from_slot_parts(2, 1, 2, "11111111111111111111").unwrap(),
+                bitmask: ScheduleBitmask::from_slot_parts(2, 1, 2, "111111111111111111111111")
+                    .unwrap(),
             },
         ],
         prerequisites: Vec::<CoursePrerequisiteEdge>::new(),

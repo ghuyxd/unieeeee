@@ -238,7 +238,7 @@ class EnrollmentPolicyServiceAndExporterTest {
 
         CourseSectionDetailResponse wrongTermSection = new CourseSectionDetailResponse(
             20L, UUID.randomUUID(), course2Id, "CS200", "Algorithms", 3, UUID.randomUUID(),
-            "CS200-01", 1, 50, 0, 50, "0".repeat(640), "OPEN", null, List.of()
+            "CS200-01", 1, 50, 0, 50, "0".repeat(768), "OPEN", null, List.of()
         );
         when(catalogFacade.getSectionById(20L)).thenReturn(wrongTermSection);
         assertThatThrownBy(() -> policyService.simulateEvaluation(simReq))
@@ -247,11 +247,11 @@ class EnrollmentPolicyServiceAndExporterTest {
 
         CourseSectionDetailResponse candidateSection = new CourseSectionDetailResponse(
             20L, termId, course2Id, "CS200", "Algorithms", 3, UUID.randomUUID(),
-            "CS200-01", 1, 50, 0, 50, "0".repeat(640), "OPEN", null, List.of()
+            "CS200-01", 1, 50, 0, 50, "0".repeat(768), "OPEN", null, List.of()
         );
         CourseSectionDetailResponse existingSection = new CourseSectionDetailResponse(
             10L, termId, course1Id, "CS101", "Intro", 3, UUID.randomUUID(),
-            "CS101-01", 1, 50, 1, 49, "0".repeat(640), "OPEN", null, List.of()
+            "CS101-01", 1, 50, 1, 49, "0".repeat(768), "OPEN", null, List.of()
         );
         StudentProfileResponse student = new StudentProfileResponse(
             studentId, "SV001", "sub-sv", "Student One", "sv1@unieee.edu.vn",

@@ -93,7 +93,7 @@ class RegistrationModuleIntegrationTest {
             "CT11", facultyCode, majorCode, BigDecimal.ZERO, false, "Password123!", 2026
         ));
 
-        String allWeeks = "1".repeat(20);
+        String allWeeks = "1".repeat(24);
         var secA = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course1.id(), lecturerOwner.id(), "SE1-A-" + suffix, 1, 1,
             List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, allWeeks, "C2-101"))

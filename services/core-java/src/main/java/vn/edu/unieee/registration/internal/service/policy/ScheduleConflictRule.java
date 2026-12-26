@@ -11,7 +11,7 @@ import vn.edu.unieee.registration.internal.domain.window.WindowEnrollmentAction;
 @Component
 public class ScheduleConflictRule implements EnrollmentRule {
 
-    private static final int WEEKS = 20;
+    private static final int WEEKS = 24;
     private static final int HEX_LENGTH = WEEKS * 32;
 
     @Override

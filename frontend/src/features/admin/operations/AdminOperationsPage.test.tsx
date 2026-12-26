@@ -141,7 +141,7 @@ const INITIAL_SECTIONS = [
     enrolledCount: 25,
     availableSeats: 25,
     status: 'DRAFT',
-    scheduleBitmaskHex: '0'.repeat(640),
+    scheduleBitmaskHex: '0'.repeat(768),
     cancelReason: null,
     schedules: [
       {
@@ -149,7 +149,7 @@ const INITIAL_SECTIONS = [
         dayOfWeek: 1,
         startPeriod: 1,
         periodCount: 3,
-        weeksMask: '1'.repeat(15) + '0'.repeat(5),
+        weeksMask: '1'.repeat(15) + '0'.repeat(9),
         roomCode: 'H1-301',
       },
     ],
@@ -239,8 +239,8 @@ describe('AdminOperationsPage', () => {
         expect(body.drafts[0]).toMatchObject({
           itemIds: ['item-1'], code: '2026-2-GT-01', capacity: 50, lecturerId: null,
           slots: [
-            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3, weeksMask: '0' + '1'.repeat(14) + '00000' },
-            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 3, periodCount: 3, weeksMask: '01' + '0'.repeat(18) },
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3, weeksMask: '0' + '1'.repeat(14) + '0'.repeat(9) },
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 3, periodCount: 3, weeksMask: '01' + '0'.repeat(22) },
           ],
         });
         scheduled = true;
@@ -329,7 +329,7 @@ describe('AdminOperationsPage', () => {
           enrolledCount: 0,
           availableSeats: body.maxCapacity,
           status: 'DRAFT',
-          scheduleBitmaskHex: '0'.repeat(640),
+          scheduleBitmaskHex: '0'.repeat(768),
           cancelReason: null,
           schedules: body.scheduleSlots,
         };
@@ -403,13 +403,13 @@ describe('AdminOperationsPage', () => {
     }
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'B1-202');
 
-    // Toggle week 16 chip on, then apply preset Tuần 1–20
+    // Toggle week 16 chip on, then apply preset Tuần 1–24
     const week16Chip = within(createForm).getByRole('button', { name: 'T16' });
     expect(week16Chip).toHaveAttribute('aria-pressed', 'false');
     await user.click(week16Chip);
     expect(week16Chip).toHaveAttribute('aria-pressed', 'true');
-    await user.click(within(createForm).getByRole('button', { name: 'Tuần 1–20' }));
-    expect(within(createForm).getByRole('button', { name: 'T20' })).toHaveAttribute(
+    await user.click(within(createForm).getByRole('button', { name: 'Tuần 1–24' }));
+    expect(within(createForm).getByRole('button', { name: 'T24' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

@@ -70,7 +70,7 @@ public class CourseSection extends BaseAuditableEntity {
     @Column(name = "enrolled_count", nullable = false)
     private int enrolledCount;
 
-    @Column(name = "schedule_bitmask_hex", nullable = false, length = 640)
+    @Column(name = "schedule_bitmask_hex", nullable = false, length = 768)
     private String scheduleBitmaskHex;
 
     @Enumerated(EnumType.STRING)

@@ -940,7 +940,7 @@ async fn pg_writer_repository_real_postgres_unnest_check_and_outbox() {
     .bind(term_id)
     .bind(course1_id)
     .bind(format!("S1-{}", &term_id.to_string()[..8]))
-    .bind("0".repeat(640))
+    .bind("0".repeat(768))
     .fetch_one(&pool)
     .await
     .unwrap();
@@ -951,7 +951,7 @@ async fn pg_writer_repository_real_postgres_unnest_check_and_outbox() {
     .bind(term_id)
     .bind(course2_id)
     .bind(format!("S2-{}", &term_id.to_string()[..8]))
-    .bind("0".repeat(640))
+    .bind("0".repeat(768))
     .fetch_one(&pool)
     .await
     .unwrap();

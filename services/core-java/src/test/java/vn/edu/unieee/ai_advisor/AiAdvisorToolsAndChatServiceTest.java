@@ -72,7 +72,7 @@ import vn.edu.unieee.registration.dto.MyRegistrationEligibilityResponse;
 
 class AiAdvisorToolsAndChatServiceTest {
 
-    private static final String ALL_WEEKS = "11111111111111111111";
+    private static final String ALL_WEEKS = "111111111111111111111111";
 
     @AfterEach
     void cleanupSecurityContext() {

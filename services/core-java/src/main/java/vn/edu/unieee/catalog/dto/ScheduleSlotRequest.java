@@ -20,7 +20,7 @@ public record ScheduleSlotRequest(
     short periodCount,
 
     @NotBlank(message = "Weeks mask is required")
-    @Pattern(regexp = "^[01]{20}$", message = "Weeks mask must be a 20-character binary string")
+    @Pattern(regexp = "^[01]{24}$", message = "Weeks mask must be a 24-character binary string")
     String weeksMask,
 
     @NotBlank(message = "Room code is required")

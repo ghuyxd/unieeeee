@@ -219,7 +219,7 @@ fn build_test_dataset(
             max_capacity: 2,
             enrolled_count: 0,
             status: SectionStatus::Open,
-            bitmask: ScheduleBitmask::from_slot_parts(1, 1, 2, "11111111111111111111").unwrap(),
+            bitmask: ScheduleBitmask::from_slot_parts(1, 1, 2, "111111111111111111111111").unwrap(),
         }],
         prerequisites: Vec::<CoursePrerequisiteEdge>::new(),
         students: student_ids
@@ -298,7 +298,7 @@ async fn real_postgres_end_to_end_failover_catchup_and_zombie_primary_fencing() 
     .bind(term_uuid)
     .bind(course_uuid)
     .bind(format!("SEC-{}", &term_uuid.to_string()[..8]))
-    .bind("0".repeat(640))
+    .bind("0".repeat(768))
     .fetch_one(&pool)
     .await
     .unwrap();

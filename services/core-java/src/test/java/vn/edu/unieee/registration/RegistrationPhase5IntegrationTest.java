@@ -110,7 +110,7 @@ class RegistrationPhase5IntegrationTest {
             "CT12", facultyCode, "SE-" + suffix, BigDecimal.ZERO, false, "Password123!", 2027
         ));
 
-        String allWeeks = "1".repeat(20);
+        String allWeeks = "1".repeat(24);
         var sectionMain = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), mainCourse.id(), lecturer.id(), "DAT-01-" + suffix, 1, 2,
             List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, allWeeks, "C2-101")),
@@ -541,7 +541,7 @@ class RegistrationPhase5IntegrationTest {
         var course = catalogFacade.createCourse(new CreateCourseRequest("SH-" + suffix, "Shared", 3, "CB"));
         var section = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), course.id(), null, "SH-" + suffix, 0, 40,
-            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(20), "SH-" + suffix)),
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(24), "SH-" + suffix)),
             List.of("CT", "AT"), List.of("CT11", "AT25")));
         catalogFacade.publishSection(section.id());
         var detail = catalogFacade.getSectionById(section.id());
@@ -596,7 +596,7 @@ class RegistrationPhase5IntegrationTest {
         catalogFacade.addPrerequisite(advanced.id(), new AddCoursePrerequisiteRequest(basic.id(), "PREREQUISITE", "C"));
         var section = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), advanced.id(), null, "EA-" + suffix, 0, 40,
-            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(20), "EL-" + suffix)),
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(24), "EL-" + suffix)),
             List.of("CT"), List.of("CT11")));
         catalogFacade.publishSection(section.id());
         var faculty = catalogFacade.listFaculties().stream().filter(f -> "CT".equals(f.code())).findFirst().orElseThrow();

@@ -18,7 +18,7 @@
   - 4 Bounded Contexts (`catalog`, `account`, `registration`, `ai_advisor`) over shared kernel `common` with schema-per-context PostgreSQL isolation (`V001`–`V005`).
   - Handles academic setup, wish surveys, multi-university policy engine, Keycloak provisioning, admin overrides (blocked when `REGISTRATION_OPEN`), Redis read-through caching, Hot Delta Sync, configurable CORS (`/api/**`), and the read-only Spring AI schedule advisor.
 - **Hot Path — Rust Cluster (`services/rust-enrollment/` `v1.2.0`):**
-  - `enrollment-engine`: Lock-free in-memory seat slots (`#[repr(align(64))]`) & 20-week Bitmask schedule checks, local JWT verification, per-student Token Bucket rate limiting, configurable CORS, Kafka command publishing, and Active–Standby failover with disk snapshot + Kafka replay.
+  - `enrollment-engine`: Lock-free in-memory seat slots (`#[repr(align(64))]`) & 24-week Bitmask schedule checks, local JWT verification, per-student Token Bucket rate limiting, configurable CORS, Kafka command publishing, and Active–Standby failover with disk snapshot + Kafka replay.
   - `enrollment-writer`: Conflict-free Kafka micro-batch commits to PostgreSQL via PgBouncer (`UNNEST` + `CHECK`), durable outcomes (`unieee.enrollment.outcomes`), and Redis cache/Pub/Sub updates.
   - `sse-gateway`: Real-time SSE fan-out for live seat counts (`/api/v1/sse/sections`) and personal outcomes (`/api/v1/sse/me`), with configurable CORS.
 - **Data, Edge & Ops (`infra/`, `scripts/`):**

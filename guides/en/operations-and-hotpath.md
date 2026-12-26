@@ -184,7 +184,7 @@ The `ai_advisor` module (`POST /api/v1/ai/advisor/chat`) operates in two modes c
      - `getMyAcademicSummary` (curriculum progress, GPA, passed/failed courses, financial clearance)
      - `getTermPolicySummary` (active term policy rules)
      - `searchOpenCourseSections` (open sections + estimated seat counts from Redis/Catalog)
-     - `validateScheduleCombination` (deterministic 20x112 Bitmask + policy check)
+     - `validateScheduleCombination` (deterministic 24x112 Bitmask + policy check)
    - **Guardrails & Resilience Defaults:**
      - `studentId` is extracted strictly from the authenticated JWT `SecurityContext`, never from LLM arguments or request body.
      - `PromptInjectionGuardrail` screens prompts (`AI_ADVISOR_MAX_MESSAGE_LENGTH=2000`), while `ScheduleSuggestionPostValidator` re-verifies every returned schedule option via `BitmaskConflictChecker`.

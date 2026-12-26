@@ -28,7 +28,7 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-ALL_WEEKS = "1" * 20
+ALL_WEEKS = "1" * 24
 
 
 def utc_iso(delta_seconds: int = 0) -> str:

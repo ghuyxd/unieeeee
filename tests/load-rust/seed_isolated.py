@@ -172,7 +172,7 @@ def mint_jwt(
 
 
 def compute_bitmask_hex(day_of_week: int, start_period: int, period_count: int, weeks_mask: str) -> str:
-    """Build exact 640-char ScheduleBitmask hex compatible with unieee_domain::ScheduleBitmask::from_hex."""
+    """Build exact 768-char ScheduleBitmask hex compatible with unieee_domain::ScheduleBitmask::from_hex."""
     day_period_mask = ((1 << period_count) - 1) << (start_period - 1)
     week_bits = day_period_mask << ((day_of_week - 1) * 16)
     parts: list[str] = []

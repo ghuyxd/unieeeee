@@ -218,7 +218,7 @@ class CatalogModuleIntegrationTest {
         UUID c1Id = createCourseViaHttp("C1-" + suffix, "Course One", 3, "CT");
         UUID c2Id = createCourseViaHttp("C2-" + suffix, "Course Two", 2, "CT");
         UUID lecturerId = UUID.randomUUID();
-        String allWeeks = "1".repeat(20);
+        String allWeeks = "1".repeat(24);
 
         var sec1 = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), c1Id, lecturerId, "SEC1-" + suffix, 1, 2,

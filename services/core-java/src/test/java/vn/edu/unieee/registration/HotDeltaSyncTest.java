@@ -196,7 +196,7 @@ class HotDeltaSyncTest {
         );
         when(catalogFacade.getSectionByIdAuthoritative(701L)).thenReturn(new CourseSectionDetailResponse(
             701L, openTermId, UUID.randomUUID(), "CS101", "Intro CS", 3, null,
-            "SEC-1", 1, 80, 10, 70, "0".repeat(640), "OPEN", null, List.of()
+            "SEC-1", 1, 80, 10, 70, "0".repeat(768), "OPEN", null, List.of()
         ));
         listener.onCourseSectionStatusChanged(
             new CourseSectionStatusChangedEvent(701L, openTermId, "SEC-1", "FROZEN", "OPEN", now)

@@ -29,7 +29,7 @@ use unieee_domain::{
 };
 use unieee_events::{EnrollmentCommandEvent, GateControlEvent, SeatTentativeEvent};
 
-pub const ALL_TWENTY_WEEKS: &str = "11111111111111111111";
+pub const ALL_WEEKS: &str = "111111111111111111111111";
 
 pub struct MockCommandPublisher {
     pub fail: AtomicBool,
@@ -347,13 +347,8 @@ pub fn make_section(
         max_capacity,
         enrolled_count,
         status: SectionStatus::Open,
-        bitmask: ScheduleBitmask::from_slot_parts(
-            day,
-            start_period,
-            period_count,
-            ALL_TWENTY_WEEKS,
-        )
-        .unwrap(),
+        bitmask: ScheduleBitmask::from_slot_parts(day, start_period, period_count, ALL_WEEKS)
+            .unwrap(),
     }
 }
 

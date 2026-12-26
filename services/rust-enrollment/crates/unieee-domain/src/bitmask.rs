@@ -2,7 +2,7 @@ use crate::error::ScheduleError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
-pub const WEEKS: usize = 20;
+pub const WEEKS: usize = 24;
 pub const DAYS_PER_WEEK: u8 = 7;
 pub const PERIODS_PER_DAY: u8 = 16;
 pub const BITS_PER_WEEK: usize = 112;

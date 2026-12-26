@@ -31,7 +31,7 @@ public class SectionSchedule extends UuidBaseEntity {
     @Column(name = "period_count", nullable = false)
     private short periodCount;
 
-    @Column(name = "weeks_mask", nullable = false, length = 20)
+    @Column(name = "weeks_mask", nullable = false, length = 24)
     private String weeksMask;
 
     @Column(name = "room_code", nullable = false, length = 64)

@@ -66,7 +66,7 @@ import vn.edu.unieee.registration.dto.RegistrationWindowResponse;
 /** The student passed CS101, failed CS201, and is enrolled in CS202; CS203 and CS301 need CS201. */
 class AiAdvisorAnswersTest {
 
-    private static final String ALL_WEEKS = "1".repeat(20);
+    private static final String ALL_WEEKS = "1".repeat(24);
     private static final UUID STUDENT = UUID.randomUUID();
     private static final UUID TERM = UUID.randomUUID();
     private static final UUID MAJOR = UUID.randomUUID();

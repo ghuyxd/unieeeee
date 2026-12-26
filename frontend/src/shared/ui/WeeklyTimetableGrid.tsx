@@ -184,7 +184,7 @@ export function WeeklyTimetableGrid({
               onChange={(e) => handleWeekSelect(e.target.value)}
               aria-label="Lọc thời khóa biểu theo tuần học"
             >
-              <option value="ALL">Tất cả 20 tuần</option>
+              <option value="ALL">Tất cả {SCHEDULE_WEEKS} tuần</option>
               {WEEKS.map((w) => (
                 <option key={w} value={String(w)}>
                   Tuần {w}{calendar && ' · ' + displayDate(calendar.dateAt(w, 1)) + ' – ' + displayDate(calendar.dateAt(w, 7))}

@@ -12,7 +12,7 @@ import {
 } from '@/shared/lib/scheduleBitmask';
 
 describe('scheduleBitmask', () => {
-  it('decodes 640-char big-endian hex matching ScheduleBitmask.java (hi/lo 112-bit layout)', () => {
+  it('decodes 768-char big-endian hex matching ScheduleBitmask.java (hi/lo 112-bit layout)', () => {
     // Week 1: Day 1 (Thứ 2), Period 1 -> bit = 0 -> lo = 1n, hi = 0n
     // Week 2: Day 5 (Thứ 6), Period 1 -> bit = (5-1)*16 + 0 = 64 -> hi = 1n, lo = 0n
     const week1Hex = '0000000000000000' + '0000000000000001';
@@ -29,15 +29,15 @@ describe('scheduleBitmask', () => {
     expect(decoded[2]).toBe(0n);
 
     const reEncoded = encodeScheduleSlotsToHex([
-      { dayOfWeek: 1, startPeriod: 1, periodCount: 1, weeksMask: '1' + '0'.repeat(19) },
-      { dayOfWeek: 5, startPeriod: 1, periodCount: 1, weeksMask: '01' + '0'.repeat(18) },
+      { dayOfWeek: 1, startPeriod: 1, periodCount: 1, weeksMask: '1' + '0'.repeat(23) },
+      { dayOfWeek: 5, startPeriod: 1, periodCount: 1, weeksMask: '01' + '0'.repeat(22) },
     ]);
     expect(reEncoded).toBe(fullHex);
   });
 
   it('throws on invalid bitmask hex length or non-hex characters', () => {
-    expect(() => decodeScheduleBitmaskHex('0'.repeat(639))).toThrow();
-    expect(() => decodeScheduleBitmaskHex('z'.repeat(640))).toThrow();
+    expect(() => decodeScheduleBitmaskHex('0'.repeat(767))).toThrow();
+    expect(() => decodeScheduleBitmaskHex('z'.repeat(768))).toThrow();
   });
 
   it('detects conflicts across weeks, days, and periods via hasBitmaskConflict and slotsConflict', () => {
@@ -45,27 +45,27 @@ describe('scheduleBitmask', () => {
       dayOfWeek: 1,
       startPeriod: 1,
       periodCount: 3,
-      weeksMask: '0101'.repeat(5),
+      weeksMask: '0101'.repeat(6),
       roomCode: 'A101',
     };
     const slotMon3to4Week2Only: ScheduleSlotLike = {
       dayOfWeek: 1,
       startPeriod: 3,
       periodCount: 2,
-      weeksMask: '01' + '0'.repeat(18),
+      weeksMask: '01' + '0'.repeat(22),
       roomCode: 'B202',
     };
     const slotMon1to3OddWeeks: ScheduleSlotLike = {
       dayOfWeek: 1,
       startPeriod: 1,
       periodCount: 3,
-      weeksMask: '1010'.repeat(5),
+      weeksMask: '1010'.repeat(6),
     };
     const slotMon4to5EvenWeeks: ScheduleSlotLike = {
       dayOfWeek: 1,
       startPeriod: 4,
       periodCount: 2,
-      weeksMask: '0101'.repeat(5),
+      weeksMask: '0101'.repeat(6),
     };
 
     const hexEven = encodeScheduleSlotsToHex([slotMon1to3EvenWeeks]);
@@ -85,12 +85,12 @@ describe('scheduleBitmask', () => {
   });
 
   it('checks isSlotActiveInWeek boundaries and formats Vietnamese schedule descriptions', () => {
-    const mask = '10000000000000000001';
+    const mask = '100000000000000000000001';
     expect(isSlotActiveInWeek(mask, 1)).toBe(true);
     expect(isSlotActiveInWeek(mask, 2)).toBe(false);
-    expect(isSlotActiveInWeek(mask, 20)).toBe(true);
+    expect(isSlotActiveInWeek(mask, 24)).toBe(true);
     expect(isSlotActiveInWeek(mask, 0)).toBe(false);
-    expect(isSlotActiveInWeek(mask, 21)).toBe(false);
+    expect(isSlotActiveInWeek(mask, 25)).toBe(false);
 
     expect(formatScheduleSlotsVi([])).toBe('Chưa xếp lịch');
     expect(

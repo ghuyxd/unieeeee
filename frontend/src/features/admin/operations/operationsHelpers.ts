@@ -6,15 +6,16 @@ import type {
   StudentAcademicStatus,
   SurveyCampaignStatus,
 } from '@/shared/lib/types';
+import { SCHEDULE_WEEKS } from '@/shared/lib/scheduleBitmask';
 import type { BadgeTone } from '@/shared/ui/StatusBadge';
 import type { LetterGrade, ScheduleSlotRequest } from './operationsApi';
 
 export const WEEKS_MASK_PRESETS = {
-  WEEKS_1_15: '1'.repeat(15) + '0'.repeat(5),
-  WEEKS_1_20: '1'.repeat(20),
-  WEEKS_ODD: '10'.repeat(10),
-  WEEKS_EVEN: '01'.repeat(10),
-  WEEKS_NONE: '0'.repeat(20),
+  WEEKS_1_15: '1'.repeat(15).padEnd(SCHEDULE_WEEKS, '0'),
+  WEEKS_ALL: '1'.repeat(SCHEDULE_WEEKS),
+  WEEKS_ODD: '10'.repeat(SCHEDULE_WEEKS / 2),
+  WEEKS_EVEN: '01'.repeat(SCHEDULE_WEEKS / 2),
+  WEEKS_NONE: '0'.repeat(SCHEDULE_WEEKS),
 } as const;
 
 export const LETTER_GRADES: readonly LetterGrade[] = [
@@ -180,7 +181,7 @@ export function getEnrollmentStatusTone(status: string): BadgeTone {
 }
 
 export function toggleWeekInMask(weeksMask: string, weekIndex0Based: number): string {
-  const padded = weeksMask.padEnd(20, '0').slice(0, 20);
+  const padded = weeksMask.padEnd(SCHEDULE_WEEKS, '0').slice(0, SCHEDULE_WEEKS);
   const chars = padded.split('');
   chars[weekIndex0Based] = chars[weekIndex0Based] === '1' ? '0' : '1';
   return chars.join('');

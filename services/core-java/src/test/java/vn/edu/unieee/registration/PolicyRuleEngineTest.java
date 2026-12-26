@@ -30,7 +30,7 @@ class PolicyRuleEngineTest {
 
     private static final UUID TERM_ID = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-08-20T05:00:00Z");
-    private static final String ALL_WEEKS = "1".repeat(20);
+    private static final String ALL_WEEKS = "1".repeat(24);
 
     private final EnrollmentRuleEvaluator evaluator = new EnrollmentRuleEvaluator(List.of(
         new ScheduleConflictRule(),
@@ -401,6 +401,6 @@ class PolicyRuleEngineTest {
             }
         }
         String weekHex = String.format("%016x%016x", hi, lo);
-        return weekHex.repeat(20);
+        return weekHex.repeat(24);
     }
 }

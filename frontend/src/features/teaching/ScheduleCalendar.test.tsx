@@ -9,7 +9,7 @@ const term = { startDate: '2026-12-28', endDate: '2027-01-10' };
 
 function Editor() {
   const [slots, setSlots] = useState<Slot[]>([{
-    dayOfWeek: 1, startPeriod: 1, periodCount: 3, roomCode: '', weeksMask: '1'.repeat(20),
+    dayOfWeek: 1, startPeriod: 1, periodCount: 3, roomCode: '', weeksMask: '1'.repeat(24),
   }]);
   return <>
     <ScheduleCalendar term={term} slots={slots} onChange={setSlots} />

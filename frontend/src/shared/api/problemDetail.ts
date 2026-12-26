@@ -147,7 +147,7 @@ export const PROBLEM_ERROR_MESSAGES_VI: Record<string, string> = {
   INVALID_DAY_OF_WEEK: 'Thứ trong tuần phải nằm trong khoảng từ 1 (Thứ 2) đến 7 (Chủ nhật).',
   INVALID_START_PERIOD: 'Tiết bắt đầu phải nằm trong khoảng từ 1 đến 16.',
   INVALID_PERIOD_RANGE: 'Khoảng tiết học vượt quá giới hạn 16 tiết trong ngày.',
-  INVALID_WEEKS_MASK: 'Chuỗi tuần học phải gồm đúng 20 ký tự nhị phân (0 hoặc 1).',
+  INVALID_WEEKS_MASK: 'Chuỗi tuần học phải gồm đúng 24 ký tự nhị phân (0 hoặc 1).',
   INVALID_SCHEDULE_BITMASK: 'Dữ liệu lịch học bitmask không hợp lệ.',
   INVALID_ROOM_CODE: 'Mã phòng học không hợp lệ.',
   INVALID_SECTION_DATA: 'Thông tin lớp học phần hoặc sức chứa không hợp lệ.',

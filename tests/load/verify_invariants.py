@@ -4,7 +4,7 @@ Post-load correctness & SLO invariant verifier:
   - Drains Kafka commands + outcomes lag to 0
   - Checks 0% overbooking in both PostgreSQL & active/standby RAM engines
   - Checks 0% duplicate course enrollments
-  - Checks 0% schedule conflict across ALL students' CONFIRMED enrollments via 20-week bitmask check
+  - Checks 0% schedule conflict across ALL students' CONFIRMED enrollments via 24-week bitmask check
   - Checks 0 reconciliation discrepancy (3-way PG + Core Java /reconcile)
 """
 
@@ -106,7 +106,7 @@ def compute_bitmask_pairs(rows: list[str]) -> tuple[int, int]:
         for w_idx, ch in enumerate(weeks_mask.strip()):
             if ch == "1":
                 week_slots.append((w_idx, day_bits))
-        # Build flat 20-week tuple mask
+        # Build flat 24-week tuple mask
         mask_int = 0
         for w_idx, db in week_slots:
             mask_int |= db << (w_idx * 112)

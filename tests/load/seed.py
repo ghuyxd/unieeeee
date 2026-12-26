@@ -23,7 +23,7 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-ALL_WEEKS = "1" * 20
+ALL_WEEKS = "1" * 24
 
 PROFILE_DEFAULTS = {
     "smoke": {"students": 20, "normal_sections": 10, "hot_sections": 2, "hot_cap": 5, "normal_cap": 100},

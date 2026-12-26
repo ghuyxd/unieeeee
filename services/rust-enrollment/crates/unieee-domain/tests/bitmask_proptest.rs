@@ -4,9 +4,9 @@ use unieee_domain::bitmask::{
 };
 use unieee_domain::{ScheduleBitmask, ScheduleError, ScheduleSlot};
 
-const ALL_TWENTY_WEEKS: &str = "11111111111111111111";
-const ODD_WEEKS: &str = "10101010101010101010";
-const EVEN_WEEKS: &str = "01010101010101010101";
+const ALL_WEEKS: &str = "111111111111111111111111";
+const ODD_WEEKS: &str = "101010101010101010101010";
+const EVEN_WEEKS: &str = "010101010101010101010101";
 
 fn slots_overlap_oracle(a: &[ScheduleSlot], b: &[ScheduleSlot]) -> bool {
     for sa in a {
@@ -79,10 +79,10 @@ fn golden_vectors_match_java_schedule_bitmask_hex_contract() {
     assert_eq!(empty.occupied_periods(), 0);
 
     // Matches CatalogDomainAndBitmaskTest: Day 6 (Saturday), P13..P14 occupies bits 92..93
-    let sat_slot = ScheduleSlot::new(6, 13, 2, ALL_TWENTY_WEEKS).unwrap();
+    let sat_slot = ScheduleSlot::new(6, 13, 2, ALL_WEEKS).unwrap();
     let sat_mask = ScheduleBitmask::from_slot(&sat_slot);
     assert!(sat_mask.has_period(0, 6, 13).unwrap());
-    assert!(sat_mask.has_period(19, 6, 14).unwrap());
+    assert!(sat_mask.has_period(WEEKS - 1, 6, 14).unwrap());
     assert!(!sat_mask.has_period(0, 6, 15).unwrap());
 
     // Verify expected bit position inside week 0: 0x3000_0000 in upper 64 bits (bit 92 & 93)
@@ -94,15 +94,15 @@ fn golden_vectors_match_java_schedule_bitmask_hex_contract() {
     let mon_even = ScheduleBitmask::from_slot_parts(1, 1, 3, EVEN_WEEKS).unwrap();
     assert!(!mon_odd.conflicts_with(&mon_even));
 
-    let mon_p3_all = ScheduleBitmask::from_slot_parts(1, 3, 2, ALL_TWENTY_WEEKS).unwrap();
+    let mon_p3_all = ScheduleBitmask::from_slot_parts(1, 3, 2, ALL_WEEKS).unwrap();
     assert!(mon_odd.conflicts_with(&mon_p3_all));
 
     // Highest valid bit: Day 7, P16 -> bit 111
-    let sun_p16 = ScheduleBitmask::from_slot_parts(7, 16, 1, ALL_TWENTY_WEEKS).unwrap();
+    let sun_p16 = ScheduleBitmask::from_slot_parts(7, 16, 1, ALL_WEEKS).unwrap();
     assert!(sun_p16.has_period(0, 7, 16).unwrap());
     assert_eq!(&sun_p16.to_hex()[..32], "00008000000000000000000000000000");
 
-    // Roundtrip serde JSON as 640-char hex
+    // Roundtrip serde JSON as 768-char hex
     let combined = mon_odd.union(&sat_mask);
     let json = serde_json::to_string(&combined).unwrap();
     assert_eq!(json.len(), HEX_LENGTH + 2);
@@ -114,15 +114,15 @@ fn golden_vectors_match_java_schedule_bitmask_hex_contract() {
 #[test]
 fn day_boundary_periods_do_not_trigger_buffer_gap_false_positive() {
     // Monday Period 16 vs Tuesday Period 1 -> different days, MUST NOT violate buffer gap
-    let mon_p16 = ScheduleBitmask::from_slot_parts(1, 16, 1, ALL_TWENTY_WEEKS).unwrap();
-    let tue_p1 = ScheduleBitmask::from_slot_parts(2, 1, 1, ALL_TWENTY_WEEKS).unwrap();
+    let mon_p16 = ScheduleBitmask::from_slot_parts(1, 16, 1, ALL_WEEKS).unwrap();
+    let tue_p1 = ScheduleBitmask::from_slot_parts(2, 1, 1, ALL_WEEKS).unwrap();
     for gap in 0..=MAX_BUFFER_GAP_PERIODS {
         assert!(!mon_p16.conflicts_with_buffer_gap(&tue_p1, gap).unwrap());
     }
 
     // Same day P1..P2 vs P4..P5 has gap = 1 period (P3 free)
-    let mon_p1_2 = ScheduleBitmask::from_slot_parts(1, 1, 2, ALL_TWENTY_WEEKS).unwrap();
-    let mon_p4_5 = ScheduleBitmask::from_slot_parts(1, 4, 2, ALL_TWENTY_WEEKS).unwrap();
+    let mon_p1_2 = ScheduleBitmask::from_slot_parts(1, 1, 2, ALL_WEEKS).unwrap();
+    let mon_p4_5 = ScheduleBitmask::from_slot_parts(1, 4, 2, ALL_WEEKS).unwrap();
     assert!(!mon_p1_2.conflicts_with_buffer_gap(&mon_p4_5, 0).unwrap());
     assert!(!mon_p1_2.conflicts_with_buffer_gap(&mon_p4_5, 1).unwrap());
     assert!(mon_p1_2.conflicts_with_buffer_gap(&mon_p4_5, 2).unwrap());
@@ -131,30 +131,30 @@ fn day_boundary_periods_do_not_trigger_buffer_gap_false_positive() {
 #[test]
 fn bitmask_validation_rejects_all_invalid_inputs() {
     assert!(matches!(
-        ScheduleSlot::new(0, 1, 1, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(0, 1, 1, ALL_WEEKS),
         Err(ScheduleError::InvalidDayOfWeek(0))
     ));
     assert!(matches!(
-        ScheduleSlot::new(8, 1, 1, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(8, 1, 1, ALL_WEEKS),
         Err(ScheduleError::InvalidDayOfWeek(8))
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 0, 1, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(1, 0, 1, ALL_WEEKS),
         Err(ScheduleError::InvalidStartPeriod(0))
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 17, 1, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(1, 17, 1, ALL_WEEKS),
         Err(ScheduleError::InvalidStartPeriod(17))
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 15, 3, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(1, 15, 3, ALL_WEEKS),
         Err(ScheduleError::InvalidPeriodRange {
             start_period: 15,
             period_count: 3
         })
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 1, 0, ALL_TWENTY_WEEKS),
+        ScheduleSlot::new(1, 1, 0, ALL_WEEKS),
         Err(ScheduleError::InvalidPeriodRange {
             start_period: 1,
             period_count: 0
@@ -165,11 +165,11 @@ fn bitmask_validation_rejects_all_invalid_inputs() {
         Err(ScheduleError::InvalidWeeksMask(_))
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 1, 1, "00000000000000000000"),
+        ScheduleSlot::new(1, 1, 1, "000000000000000000000000"),
         Err(ScheduleError::InvalidWeeksMask(_))
     ));
     assert!(matches!(
-        ScheduleSlot::new(1, 1, 1, "12000000000000000000"),
+        ScheduleSlot::new(1, 1, 1, "120000000000000000000000"),
         Err(ScheduleError::InvalidWeeksMask(_))
     ));
     assert!(matches!(
@@ -177,7 +177,7 @@ fn bitmask_validation_rejects_all_invalid_inputs() {
         Err(ScheduleError::InvalidWeeksBits(0))
     ));
     assert!(matches!(
-        ScheduleSlot::from_weeks_bits(1, 1, 1, 1 << 20),
+        ScheduleSlot::from_weeks_bits(1, 1, 1, 1 << WEEKS),
         Err(ScheduleError::InvalidWeeksBits(_))
     ));
 
@@ -202,8 +202,8 @@ fn bitmask_validation_rejects_all_invalid_inputs() {
 
     let empty = ScheduleBitmask::empty();
     assert!(matches!(
-        empty.has_period(20, 1, 1),
-        Err(ScheduleError::InvalidWeekIndex(20))
+        empty.has_period(WEEKS, 1, 1),
+        Err(ScheduleError::InvalidWeekIndex(WEEKS))
     ));
     assert!(matches!(
         empty.conflicts_with_buffer_gap(&empty, 5),

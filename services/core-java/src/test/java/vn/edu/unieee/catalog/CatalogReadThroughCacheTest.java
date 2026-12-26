@@ -100,7 +100,7 @@ class CatalogReadThroughCacheTest {
         );
         CourseSectionDetailResponse staleDetail = new CourseSectionDetailResponse(
             101L, termId, courseId, "CS101", "Intro", 3, null, "SEC-101", 1, 60, 0, 60,
-            "0".repeat(640), "OPEN", null, List.of()
+            "0".repeat(768), "OPEN", null, List.of()
         );
 
         when(sectionRepo.findByTermIdOrderBySectionCodeAsc(termId)).thenReturn(List.of(secEntity));
