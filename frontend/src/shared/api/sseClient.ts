@@ -267,7 +267,6 @@ export function createManagedSseStream(options: ManagedSseOptions): ManagedSseSt
           } else if (parsed.event === 'reconnect_requested') {
             const payload = parsed.payload as { retryMs?: number };
             reconnectRequested = true;
-            pendingReconnectResync = true;
             if (typeof payload.retryMs === 'number' && Number.isFinite(payload.retryMs)) {
               reconnectDelayOverride = payload.retryMs;
             }
@@ -291,6 +290,9 @@ export function createManagedSseStream(options: ManagedSseOptions): ManagedSseSt
       if (outerSignal.aborted) {
         break;
       }
+
+      // Events published while disconnected are lost, whatever ended the connection.
+      pendingReconnectResync = true;
 
       if (streamError instanceof SseHttpError) {
         if (streamError.status === 403) {

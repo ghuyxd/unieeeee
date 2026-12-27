@@ -421,40 +421,44 @@ export default function StudentEnrollmentPage() {
   }, [activeEnrolledIdsKey, studentApi]);
 
   // Existing reservations must remain visible and droppable after access is revoked.
+  const liveSections = useMemo(() => {
+    const held = new Set(activeEnrolledSectionIds);
+    return sections.filter((s) => held.has(s.id) || (s.status !== 'DRAFT' && eligible.has(s.id)));
+  }, [sections, eligible, activeEnrolledSectionIds]);
+
   const visibleSections = useMemo(() => {
     const held = new Set(activeEnrolledSectionIds);
     const heldCourses = new Set(activeEnrolledSectionIds.map((id) => enrollmentsMap[id].courseId));
-    return sections.filter((s) => held.has(s.id) || (
-      s.status !== 'DRAFT' && eligible.has(s.id) && !heldCourses.has(s.courseId)
-    ));
-  }, [sections, eligible, activeEnrolledSectionIds, enrollmentsMap]);
+    return liveSections.filter((s) => held.has(s.id) || !heldCourses.has(s.courseId));
+  }, [liveSections, activeEnrolledSectionIds, enrollmentsMap]);
 
-  const visibleSectionIdsKey = useMemo(
+  // Not keyed on visibleSections: registering hides sibling sections, which would reopen the stream each time.
+  const liveSectionIdsKey = useMemo(
     () =>
-      visibleSections
+      liveSections
         .map((s) => s.id)
         .sort((a, b) => a - b)
         .slice(0, 500)
         .join(','),
-    [visibleSections],
+    [liveSections],
   );
 
-  // Live 2 SSE Streams during REGISTRATION_OPEN when Hot Path is reachable and Stage 2 completed
+  const liveStreamsEnabled =
+    Boolean(selectedTermId) &&
+    isRegistrationOpen &&
+    !hotPathDegraded &&
+    !stage2Loading &&
+    stage2LoadedTermId === selectedTermId;
+
+  // Seat stream, live during REGISTRATION_OPEN once Stage 2 has loaded and the Hot Path is reachable
   useEffect(() => {
-    if (
-      !selectedTermId ||
-      !isRegistrationOpen ||
-      hotPathDegraded ||
-      stage2Loading ||
-      stage2LoadedTermId !== selectedTermId
-    ) {
+    if (!liveStreamsEnabled) {
       setSectionsSseStatus('idle');
-      setMeSseStatus('idle');
       return undefined;
     }
 
-    const sectionIds = visibleSectionIdsKey
-      ? visibleSectionIdsKey.split(',').map((raw) => Number.parseInt(raw, 10))
+    const sectionIds = liveSectionIdsKey
+      ? liveSectionIdsKey.split(',').map((raw) => Number.parseInt(raw, 10))
       : [];
 
     const sectionsStream = createManagedSseStream({
@@ -487,6 +491,20 @@ export default function StudentEnrollmentPage() {
         }
       },
     });
+
+    sectionsStream.start();
+
+    return () => {
+      sectionsStream.close();
+    };
+  }, [getValidAccessToken, liveSectionIdsKey, liveStreamsEnabled, resyncHotPath, selectedTermId]);
+
+  // Personal stream. It has its own effect so a change in the seat filter cannot drop a confirmation.
+  useEffect(() => {
+    if (!liveStreamsEnabled) {
+      setMeSseStatus('idle');
+      return undefined;
+    }
 
     const meStream = createManagedSseStream({
       buildPath: () => buildSseMePath(selectedTermId),
@@ -613,24 +631,12 @@ export default function StudentEnrollmentPage() {
       },
     });
 
-    sectionsStream.start();
     meStream.start();
 
     return () => {
-      sectionsStream.close();
       meStream.close();
     };
-  }, [
-    getValidAccessToken,
-    hotPathDegraded,
-    isRegistrationOpen,
-    resyncHotPath,
-    selectedTermId,
-    stage2LoadedTermId,
-    stage2Loading,
-    studentApi,
-    visibleSectionIdsKey,
-  ]);
+  }, [getValidAccessToken, liveStreamsEnabled, resyncHotPath, selectedTermId, studentApi]);
 
   const handleInspectSection = useCallback(
     async (section: CourseSectionSummaryResponse) => {

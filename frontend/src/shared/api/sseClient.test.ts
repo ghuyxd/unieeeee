@@ -176,6 +176,47 @@ describe('sseClient', () => {
     expect(statuses[statuses.length - 1]).toBe('closed');
   });
 
+  it('asks for a resync after reconnecting from a dropped connection', async () => {
+    const connected =
+      'event: connected\ndata: {"connectionId":"c-1","streamKind":"sections","retryMs":5,"maxAgeSecs":60,"serverTime":"2026-09-01T08:00:00Z"}\n\n';
+    const secondStream = createHeldStream([connected]);
+
+    const fetchMock = vi
+      .fn()
+      // The server closes the body without sending reconnect_requested.
+      .mockResolvedValueOnce(new Response(createChunkedStream([connected]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(secondStream.stream, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resyncs: SseResyncReason[] = [];
+    let resolveResync!: () => void;
+    const resyncPromise = new Promise<void>((resolve) => {
+      resolveResync = resolve;
+    });
+
+    const managed = createManagedSseStream({
+      buildPath: () => '/api/v1/sse/sections?termId=term-1',
+      getToken: async () => 'token-1',
+      baseBackoffMs: 5,
+      maxBackoffMs: 10,
+      randomFn: () => 0,
+      onFrame: () => {},
+      onStatusChange: () => {},
+      onResyncNeeded: (reason) => {
+        resyncs.push(reason);
+        resolveResync();
+      },
+    });
+
+    managed.start();
+    await resyncPromise;
+    managed.close();
+    secondStream.close();
+
+    expect(resyncs).toEqual(['RECONNECTED']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('stops permanently on 403 and notifies onAuthError', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('Forbidden', { status: 403 }));
     vi.stubGlobal('fetch', fetchMock);

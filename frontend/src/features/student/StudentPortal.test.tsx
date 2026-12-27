@@ -534,6 +534,125 @@ describe('Student Portal', () => {
     });
   });
 
+  it('StudentEnrollmentPage keeps both SSE streams open when a registration hides sibling sections', async () => {
+    const user = userEvent.setup();
+    const sibling = { ...SECTIONS[1], id: 106, sectionCode: 'CS201-02' };
+    const sseRequests: string[] = [];
+    let meSseChannel!: ControlledSseChannel;
+    let sectionsSseChannel!: ControlledSseChannel;
+    let registered = false;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url === '/api/v1/students/me') return jsonResponse(STUDENT_PROFILE);
+      if (url === '/api/v1/academic/terms') return jsonResponse(TERMS);
+      if (url === '/api/v1/students/me/results') return jsonResponse([]);
+      if (url === '/api/v1/policies/terms/term-open/active') return jsonResponse(POLICY);
+      if (url === '/api/v1/students/me/eligible-sections?termId=term-open') {
+        return jsonResponse([{ sectionId: 101, action: 'REGISTER' }, { sectionId: 106, action: 'REGISTER' }]);
+      }
+      if (url === '/api/v1/sections?termId=term-open') return jsonResponse([SECTIONS[1], sibling]);
+      if (url === '/api/v1/enrollments/seats?termId=term-open') {
+        return jsonResponse([
+          { sectionId: 101, availableSeats: 10, maxCapacity: 40, status: 'OPEN' },
+          { sectionId: 106, availableSeats: 10, maxCapacity: 40, status: 'OPEN' },
+        ]);
+      }
+      if (url === '/api/v1/enrollments/me?termId=term-open') {
+        return jsonResponse({
+          termId: 'term-open',
+          studentId: 'stu-1',
+          currentCredits: registered ? 4 : 0,
+          items: registered
+            ? [{ sectionId: 101, courseId: 'c-201', action: 'REGISTER', status: 'CONFIRMED', lastEventId: 'ev-101' }]
+            : [],
+        });
+      }
+      if (url === '/api/v1/sections/101') {
+        return jsonResponse({
+          ...SECTIONS[1],
+          scheduleBitmaskHex: '0'.repeat(768),
+          cancelReason: null,
+          schedules: [],
+        });
+      }
+      if (url.startsWith('/api/v1/sse/sections')) {
+        sseRequests.push(url);
+        sectionsSseChannel = createControlledSseChannel();
+        openChannels.push(sectionsSseChannel);
+        return sectionsSseChannel.response;
+      }
+      if (url.startsWith('/api/v1/sse/me')) {
+        sseRequests.push(url);
+        meSseChannel = createControlledSseChannel();
+        openChannels.push(meSseChannel);
+        return meSseChannel.response;
+      }
+      if (url === '/api/v1/enrollments/register' && init?.method === 'POST') {
+        registered = true;
+        return jsonResponse(
+          {
+            eventId: 'ev-101',
+            termId: 'term-open',
+            studentId: 'stu-1',
+            sectionId: 101,
+            courseId: 'c-201',
+            action: 'REGISTER',
+            status: 'RESERVED',
+            availableSeats: 9,
+            maxCapacity: 40,
+            engineEpoch: 1,
+            acceptedAt: '2026-09-01T08:05:00Z',
+          },
+          202,
+        );
+      }
+      return problemResponse(404, 'RESOURCE_NOT_FOUND', url);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <StudentEnrollmentPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('CS201-02');
+    await waitFor(() => expect(sseRequests).toHaveLength(2));
+    const meChannelBeforeRegister = meSseChannel;
+
+    const row = screen.getByText('CS201-01').closest('tr') as HTMLTableRowElement;
+    await user.click(within(row).getByRole('button', { name: 'Đăng ký' }));
+
+    const enrolledPanel = screen.getByRole('region', {
+      name: 'Danh sách lớp đang giữ chỗ và đã xác nhận',
+    });
+    await within(enrolledPanel).findByText('Đang giữ chỗ');
+    await waitFor(() => expect(screen.queryByText('CS201-02')).not.toBeInTheDocument());
+
+    // The confirmation follows the 202 within milliseconds, so it must arrive on the stream opened at load.
+    act(() => {
+      meChannelBeforeRegister.pushEvent('enrollment_confirmed', {
+        eventId: 'ev-101',
+        termId: 'term-open',
+        sectionId: 101,
+        studentId: 'stu-1',
+        status: 'CONFIRMED',
+        availableSeats: 9,
+        maxCapacity: 40,
+        confirmedAt: '2026-09-01T08:05:01Z',
+      });
+    });
+
+    await within(enrolledPanel).findByText('Đã xác nhận');
+    expect(sseRequests).toHaveLength(2);
+    // Hidden siblings stay subscribed so their seat counts are current when a drop brings them back.
+    expect(new URL(sseRequests[0], 'http://x').searchParams.get('sectionIds')).toBe('101,106');
+  });
+
   it('StudentEnrollmentPage falls back gracefully to warm timetable on Hot Path 503', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString();
