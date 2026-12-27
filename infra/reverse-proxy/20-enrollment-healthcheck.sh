@@ -23,7 +23,8 @@ EOF
 
 probe_readyz() {
     host="$1"
-    wget -T 1 -qO- "http://${host}:8081/readyz" 2>/dev/null || true
+    # wget -T does not cover DNS, and Docker drops the name of a dead container.
+    timeout 1 wget -T 1 -qO- "http://${host}:8081/readyz" 2>/dev/null || true
 }
 
 promote_node() {
