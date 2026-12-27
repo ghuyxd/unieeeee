@@ -63,7 +63,7 @@ SCHEDULE_SLOTS: list[tuple[int, int, int]] = [
     for start in (1, 4, 7, 10)
 ]
 
-WEEKS_MASK = "1" * 15 + "0" * 5
+WEEKS_MASK = "1" * 15 + "0" * 9
 ISSUER = "http://jwks-server:8080"
 KEY_ID = "bench-rs256-1"
 

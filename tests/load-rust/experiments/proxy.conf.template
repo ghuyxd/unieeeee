@@ -1,0 +1,19 @@
+# Enrollment routes from infra/reverse-proxy/snippets/unieee-routes.conf without TLS and the per-IP limit.
+server {
+    listen 8080;
+    resolver 127.0.0.11 valid=5s;
+    location /api/v1/enrollments/ {
+        include /tmp/enrollment-primary.conf;
+        proxy_pass $enrollment_primary;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 10s;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @enrollment_standby;
+    }
+    location @enrollment_standby {
+        include /tmp/enrollment-primary.conf;
+        proxy_pass $enrollment_secondary;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 10s;
+    }
+}
