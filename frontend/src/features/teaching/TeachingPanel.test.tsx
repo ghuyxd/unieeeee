@@ -72,7 +72,7 @@ describe('Teaching and scheduling', () => {
 
   it('simulates overlapping classes while keeping enrolled classes fixed', async () => {
     const user = userEvent.setup();
-    render(<TrialSchedule sections={[assigned, empty]} enrolledIds={[2]} />);
+    render(<TrialSchedule sections={[assigned, empty]} enrolledIds={[2]} cartKey="cart" canRegister={false} onRegister={vi.fn()} />);
     await user.click(screen.getByText(/Xếp lịch thử/));
     expect(screen.getByText('GVM TS. Trần An')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Thêm lớp vào lịch thử'), '1');

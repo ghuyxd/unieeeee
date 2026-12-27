@@ -1,10 +1,11 @@
-import { TrialSchedule } from './components/TrialSchedule';
+import { TrialSchedule, type CartFailure } from './components/TrialSchedule';
+import { cartStorageKey } from './enrollmentCart';
 import { formatSlotVi } from '@/shared/lib/scheduleBitmask';
 import { weekRanges } from '@/features/teaching/scheduling';
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '@/shared/api/useApiClient';
-import { ApiProblemError, type ProblemDetail } from '@/shared/api/problemDetail';
+import { ApiProblemError, formatProblemMessage, type ProblemDetail } from '@/shared/api/problemDetail';
 import { createManagedSseStream } from '@/shared/api/sseClient';
 import type {
   SseConnectionStatus,
@@ -64,13 +65,15 @@ type SectionFilterMode = 'ALL' | 'OPEN' | 'ENROLLED';
 export default function StudentEnrollmentPage() {
   const apiClient = useApiClient();
   const studentApi = useMemo(() => createStudentApi(apiClient), [apiClient]);
-  const { getValidAccessToken } = useAuth();
+  const { getValidAccessToken, session } = useAuth();
+  const [params] = useSearchParams();
 
   // Stage 1 state
   const [profile, setProfile] = useState<StudentProfileResponse | null>(null);
   const [terms, setTerms] = useState<AcademicTermResponse[]>([]);
   const [results, setResults] = useState<StudentCourseResultResponse[]>([]);
-  const [selectedTermId, setSelectedTermId] = useState<string>('');
+  // The advisor page links here with ?term=<id> after filling the cart.
+  const [selectedTermId, setSelectedTermId] = useState<string>(params.get('term') ?? '');
   const [stage1Loading, setStage1Loading] = useState(true);
   const [stage1Error, setStage1Error] = useState<unknown>(null);
 
@@ -81,6 +84,7 @@ export default function StudentEnrollmentPage() {
   const [enrollmentsMap, setEnrollmentsMap] = useState<Record<number, LiveEnrollmentRecord>>({});
   const [hotPathCurrentCredits, setHotPathCurrentCredits] = useState<number | null>(null);
   const [hotPathDegraded, setHotPathDegraded] = useState(false);
+  const [termNotLoaded, setTermNotLoaded] = useState(false);
   const [gateState, setGateState] = useState<GateState>('CLOSED');
   const [stage2Loading, setStage2Loading] = useState(false);
   const [stage2LoadedTermId, setStage2LoadedTermId] = useState<string>('');
@@ -104,7 +108,6 @@ export default function StudentEnrollmentPage() {
   const [inspectError, setInspectError] = useState<string | null>(null);
 
   // UI controls & live SSE status
-  const [params] = useSearchParams();
   const [searchText, setSearchText] = useState(params.get('q') ?? '');
   const [filterMode, setFilterMode] = useState<SectionFilterMode>('ALL');
   const [eligible, setEligible] = useState(new Map<number, RegisterActionChoice>());
@@ -140,7 +143,8 @@ export default function StudentEnrollmentPage() {
         setProfile(profileRes);
         setTerms(termsRes);
         setResults(resultsRes);
-        setSelectedTermId((prev) => prev || pickDefaultTermId(termsRes, ['REGISTRATION_OPEN', 'SURVEY_OPEN']));
+        setSelectedTermId((prev) =>
+          termsRes.some((t) => t.id === prev) ? prev : pickDefaultTermId(termsRes, ['REGISTRATION_OPEN', 'SURVEY_OPEN']));
       })
       .catch((err) => {
         if (active) {
@@ -234,6 +238,7 @@ export default function StudentEnrollmentPage() {
     setStage2Error(null);
     setActionError(null);
     setHotPathDegraded(false);
+    setTermNotLoaded(false);
     setInspectedSectionId(null);
     setGateState(termIsOpen ? 'OPEN' : 'CLOSED');
 
@@ -249,11 +254,14 @@ export default function StudentEnrollmentPage() {
               myEnrollments,
             }))
             .catch(async (hotErr) => {
-              if (isHotPathServiceUnavailable(hotErr)) {
+              // Term is open in core-java but not preloaded into the engine: sections stay browsable.
+              const notLoaded = hotErr instanceof ApiProblemError && hotErr.problem.errorCode === 'TERM_NOT_FOUND';
+              if (notLoaded || isHotPathServiceUnavailable(hotErr)) {
                 const fallbackTimetable = await studentApi.getMyTimetable(selectedTermId);
                 return {
                   mode: 'degraded' as const,
                   fallbackTimetable,
+                  notLoaded,
                 };
               }
               throw hotErr;
@@ -333,6 +341,10 @@ export default function StudentEnrollmentPage() {
         setEnrollmentsMap(nextMap);
         setHotPathCurrentCredits(null);
         setHotPathDegraded(enrollmentOutcome.mode === 'degraded');
+        if (enrollmentOutcome.mode === 'degraded' && enrollmentOutcome.notLoaded) {
+          setTermNotLoaded(true);
+          setGateState('CLOSED');
+        }
       }
       setStage2LoadedTermId(selectedTermId);
     };
@@ -740,11 +752,30 @@ export default function StudentEnrollmentPage() {
         if (isHotPathServiceUnavailable(err)) {
           setHotPathDegraded(true);
         }
+        return err;
       } finally {
         setPendingSectionIds((prev) => ({ ...prev, [section.id]: false }));
       }
     },
     [eligible, studentApi],
+  );
+
+  const registerFromCart = useCallback(
+    async (section: CourseSectionSummaryResponse): Promise<CartFailure | null> => {
+      if ((seatMap[section.id]?.availableSeats ?? section.availableSeats) <= 0) {
+        return { message: 'Lớp đã hết chỗ.', stop: false };
+      }
+      const err = await handleRegister(section);
+      if (!err) {
+        return null;
+      }
+      const stop =
+        isHotPathServiceUnavailable(err) ||
+        (err instanceof ApiProblemError &&
+          (err.problem.errorCode === 'GATE_CLOSED' || err.problem.status === 429));
+      return { message: formatProblemMessage(err).message, stop };
+    },
+    [handleRegister, seatMap],
   );
 
   const handleDrop = useCallback(
@@ -1072,8 +1103,17 @@ export default function StudentEnrollmentPage() {
 
       {hotPathDegraded ? (
         <div className="notice-banner notice-banner-warn" role="status">
-          <strong>Cụm xử lý đăng ký trực tuyến (Hot Path) tạm thời gián đoạn (502/503).</strong>{' '}
-          Hệ thống đang hiển thị dữ liệu lớp học phần và thời khóa biểu đã xác nhận từ máy chủ học vụ. Thao tác giữ chỗ và hủy lớp tạm khóa cho tới khi dịch vụ khôi phục.
+          {termNotLoaded ? (
+            <>
+              <strong>Học kỳ này chưa được nạp vào cụm xử lý đăng ký.</strong>{' '}
+              Bạn vẫn xem được lớp học phần và xếp giỏ đăng ký. Thao tác giữ chỗ và hủy lớp bật lại sau khi phòng đào tạo nạp học kỳ và mở cổng.
+            </>
+          ) : (
+            <>
+              <strong>Cụm xử lý đăng ký trực tuyến (Hot Path) tạm thời gián đoạn (502/503).</strong>{' '}
+              Hệ thống đang hiển thị dữ liệu lớp học phần và thời khóa biểu đã xác nhận từ máy chủ học vụ. Thao tác giữ chỗ và hủy lớp tạm khóa cho tới khi dịch vụ khôi phục.
+            </>
+          )}
         </div>
       ) : null}
 
@@ -1199,7 +1239,15 @@ export default function StudentEnrollmentPage() {
         )}
       </section>
 
-      <TrialSchedule term={selectedTerm} key={selectedTermId} enrolledIds={activeEnrolledSectionIds} sections={visibleSections} />
+      <TrialSchedule
+        term={selectedTerm}
+        key={selectedTermId}
+        enrolledIds={activeEnrolledSectionIds}
+        sections={visibleSections}
+        cartKey={cartStorageKey(session?.user.subject ?? '', selectedTermId)}
+        canRegister={canMutateHotPath}
+        onRegister={registerFromCart}
+      />
 
       {/* Section Inspector Drawer / Panel */}
       <div ref={inspector} className="section-anchor" />

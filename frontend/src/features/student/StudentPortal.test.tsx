@@ -801,6 +801,11 @@ describe('Student Portal', () => {
     await user.click(screen.getByRole('button', { name: /Nhờ Trợ lý AI gợi ý lịch/i }));
     await screen.findByText('GPA của bạn là 2.90.');
     expect(screen.getByText('CS201-01')).toBeInTheDocument();
+
+    // The advisor only fills the browser cart; it never calls the register API.
+    await user.click(screen.getByRole('button', { name: 'Đưa vào giỏ đăng ký' }));
+    expect(localStorage.getItem('unieee:enrollment-cart:sub-sv-1:term-open')).toBe('[101]');
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/enrollments/register'))).toBe(false);
   });
 
   it('StudentTimetablePage treats /enrollments/me as authoritative during REGISTRATION_OPEN and excludes stale cached dropped sections', async () => {

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/shared/auth/AuthContext';
 import { useApiClient } from '@/shared/api/useApiClient';
 import { formatDateTimeVi } from '@/shared/lib/formatters';
 import { formatScheduleSlotsVi, getDayLabelVi } from '@/shared/lib/scheduleBitmask';
@@ -7,6 +9,7 @@ import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { MonthlyTimetable } from '@/shared/ui/MonthlyTimetable';
 import type { TimetableEntry } from '@/shared/ui/WeeklyTimetableGrid';
+import { cartStorageKey, writeCart } from './enrollmentCart';
 import { createStudentApi } from './studentApi';
 import { AdvisorChat } from './tuat/AdvisorChat';
 import { useConversationContext, warningText } from './tuat/conversation';
@@ -18,6 +21,8 @@ export default function StudentAdvisorPage() {
   const apiClient = useApiClient();
   const studentApi = useMemo(() => createStudentApi(apiClient), [apiClient]);
   const { turns, tuat, terms } = useConversationContext();
+  const { session } = useAuth();
+  const navigate = useNavigate();
   // A question about grades or fees keeps the last suggested timetable on screen.
   const suggestion = turns.filter((turn) => !turn.answer?.informational).at(-1)?.answer;
   const previewTerm = terms?.find((term) => term.id === suggestion?.termId);
@@ -256,6 +261,20 @@ export default function StudentAdvisorPage() {
                         onClick={() => setPreviewOptionIndex(showGrid ? null : idx)}
                       >
                         {showGrid ? 'Ẩn lịch' : 'Xem thử trên lịch tháng'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        title="Giỏ đăng ký của học kỳ này sẽ được thay bằng các lớp trong phương án. Trợ lý không tự đăng ký hộ bạn."
+                        onClick={() => {
+                          writeCart(
+                            cartStorageKey(session?.user.subject ?? '', suggestion.termId),
+                            opt.sections.map((sec) => sec.sectionId),
+                          );
+                          navigate('/student?term=' + encodeURIComponent(suggestion.termId));
+                        }}
+                      >
+                        Đưa vào giỏ đăng ký
                       </button>
                     </div>
                   </div>
