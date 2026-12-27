@@ -46,3 +46,10 @@ it('keeps separate cells for back-to-back classes and still flags a real clash',
   expect(screen.getAllByText('Trùng lịch')).toHaveLength(2);
   expect(screen.getByText('C-01').closest('td')).toHaveAttribute('rowspan', '4');
 });
+
+it('tells an empty week apart from an empty timetable', () => {
+  const { rerender } = render(<WeeklyTimetableGrid entries={[entry('A', 1, 1, 3, EARLY)]} selectedWeek={13} emptyMessage="Chọn một lớp" />);
+  expect(screen.getByText('Tuần 13 không có buổi học nào.')).toBeInTheDocument();
+  rerender(<WeeklyTimetableGrid entries={[]} selectedWeek={13} emptyMessage="Chọn một lớp" />);
+  expect(screen.getByText('Chọn một lớp')).toBeInTheDocument();
+});

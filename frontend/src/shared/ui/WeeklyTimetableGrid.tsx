@@ -184,7 +184,11 @@ export function WeeklyTimetableGrid({
       </div>
 
       {!hasAnySlot ? (
-        <div className="notice-banner text-muted">{emptyMessage}</div>
+        <div className="notice-banner text-muted">
+          {activeWeek !== 'ALL' && entries.some((entry) => entry.slots.length > 0)
+            ? `Tuần ${activeWeek} không có buổi học nào.`
+            : emptyMessage}
+        </div>
       ) : (
         <div className="timetable-scroll">
           <table className="timetable-grid">
