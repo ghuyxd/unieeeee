@@ -35,16 +35,16 @@ test('typing extends listening, empty input returns to rest', (t) => {
     assert.equal(seen.at(-1), 'idle');
 });
 
-test('both random gestures start at 45s intervals and typing interrupts them', (t) => {
+test('both random gestures start at 15s intervals and typing interrupts them', (t) => {
     const { controller, advance, seen } = setup(t);
     let random = 0.1;
     t.mock.method(Math, 'random', () => random);
-    advance(44999);
+    advance(14999);
     assert.deepEqual(seen, []);
     advance(1);
     advance(2900);
     random = 0.9;
-    advance(42100);
+    advance(12100);
     assert.deepEqual(seen, ['nosePicking', 'idle', 'buttScratch']);
     controller.typing();
     advance(2700);
@@ -75,7 +75,7 @@ test('pause preserves remaining time and automatic mode can be disabled', (t) =>
     assert.deepEqual(seen, ['listening', 'idle']);
     controller.setAuto(true);
     controller.dispose();
-    advance(45000);
+    advance(15000);
     assert.equal(seen.length, 2);
 });
 
@@ -102,12 +102,12 @@ test('non-OK responses reject the request', async (t) => {
 test('sleep wins at 180s, wakes after 10s, and a new idle cycle starts', (t) => {
     const { advance, seen } = setup(t);
     t.mock.method(Math, 'random', () => 0.9);
-    for (let i = 0; i < 3; i++) {
-        advance(i === 0 ? 45000 : 42300);
+    for (let i = 0; i < 11; i++) {
+        advance(i === 0 ? 15000 : 12300);
         assert.equal(seen.at(-1), 'buttScratch');
         advance(2700);
     }
-    advance(42299);
+    advance(12299);
     assert.equal(seen.at(-1), 'idle');
     advance(1);
     assert.equal(seen.at(-1), 'sleeping');
@@ -117,7 +117,7 @@ test('sleep wins at 180s, wakes after 10s, and a new idle cycle starts', (t) => 
     assert.equal(seen.at(-1), 'wakeUp');
     advance(1300);
     assert.equal(seen.at(-1), 'idle');
-    advance(43700);
+    advance(13700);
     assert.equal(seen.at(-1), 'buttScratch');
 });
 

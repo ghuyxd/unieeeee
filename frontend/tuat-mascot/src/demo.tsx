@@ -94,7 +94,7 @@ function Guide() {
                     câu trả lời ngay trên máy.
                 </p>
                 <p>
-                    Khi bật chế độ tự động, cứ 45 giây rảnh Tuất sẽ ngẫu nhiên ngoáy mũi hoặc gãi mông. Sau 3 phút rảnh, Tuất ngủ 10 giây rồi tỉnh dậy. Chọn bất
+                    Khi bật chế độ tự động, cứ 15 giây rảnh Tuất sẽ ngẫu nhiên ngoáy mũi hoặc gãi mông. Sau 3 phút rảnh, Tuất ngủ 10 giây rồi tỉnh dậy. Chọn bất
                     kỳ động tác nào để xem ngay.
                 </p>
                 <p>Nếu thiết bị bật giảm chuyển động, mỗi động tác sẽ hiển thị bằng một tư thế tĩnh.</p>
@@ -230,7 +230,7 @@ function Demo() {
                             <small>
                                 {tuat.reduced
                                     ? 'Thiết bị đang bật giảm chuyển động'
-                                    : 'Động tác ngẫu nhiên mỗi 45 giây'}
+                                    : 'Động tác ngẫu nhiên mỗi 15 giây'}
                             </small>
                         </span>
                         <input

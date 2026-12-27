@@ -1,6 +1,6 @@
 import { durationMs, type Motion } from './motions.ts';
 
-const idleInterval = 45_000;
+const idleInterval = 15_000;
 const sleepAfter = 180_000;
 
 export class TuatController {
@@ -88,7 +88,7 @@ export class TuatController {
             } else if (this.nextAction >= sleepAfter || this.idleTime >= sleepAfter) {
                 this.play('sleeping');
             } else {
-                // Scratching is not user activity. Keep the 45/90/135/180 second cadence.
+                // Scratching is not user activity. Keep the 15-second cadence until the 180-second nap.
                 this.nextAction += idleInterval;
                 const action = Math.random() < 0.5 ? 'nosePicking' : 'buttScratch';
                 this.setMotion(action, durationMs[action]!);

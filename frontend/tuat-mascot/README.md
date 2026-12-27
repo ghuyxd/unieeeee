@@ -22,7 +22,7 @@ Chọn một động tác hoặc gõ tin nhắn rồi nhấn Enter. Bản thử 
 | --- | --- |
 | `idle` | Đứng thở nhẹ, chớp mắt, tóc và tai đung đưa |
 | `listening` | Đưa tay trái lên tai khi gõ. Hạ tay khi xóa hết hoặc sau 3 giây ngừng gõ |
-| `nosePicking`, `buttScratch` | Cứ 45 giây khi rảnh, Tuất ngẫu nhiên ngoáy mũi hoặc gãi mông, mắt mở và không có lời thoại |
+| `nosePicking`, `buttScratch` | Cứ 15 giây khi rảnh, Tuất ngẫu nhiên ngoáy mũi hoặc gãi mông, mắt mở và không có lời thoại |
 | `thinking` | Suy nghĩ suốt thời gian chờ máy chủ |
 | `shyReply` | Xoa đầu với vẻ suy tư và nói “Bạn thử tham khảo nhé!” |
 | `confused` | Nghiêng đầu khi gặp lỗi |
