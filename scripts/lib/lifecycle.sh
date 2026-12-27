@@ -135,6 +135,27 @@ sys.exit(1)
     }
 }
 
+ops_find_open_window() {
+    local term_code="$1"
+    local token term_info windows_json
+    token=$(ops_acquire_admin_token) || return 1
+    term_info=$(ops_resolve_term_by_code "$token" "$term_code") || return 1
+    windows_json=$(ops_api_request GET "/api/v1/admin/windows?termId=${term_info%%|*}" "$token") || return 1
+
+    printf "%s" "$windows_json" | python3 -c '
+import datetime as dt, json, sys
+now = dt.datetime.now(dt.timezone.utc)
+for w in json.load(sys.stdin):
+    if w["status"] != "CLOSED" and dt.datetime.fromisoformat(w["endAt"].replace("Z", "+00:00")) > now:
+        print(w["id"])
+        sys.exit(0)
+sys.exit(1)
+' || {
+        log_err "Term '$term_code' has no usable registration window; create one in the admin portal first"
+        return 1
+    }
+}
+
 ops_max_engine_epoch() {
     local max_epoch=1
     local svc body ep

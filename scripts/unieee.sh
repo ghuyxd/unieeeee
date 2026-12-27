@@ -23,6 +23,7 @@ Usage:
 Commands:
   up [options]                          Start core stack (optionally with hot-path, monitoring & TLS mode)
      --demo                             Start core + frontend + hot-path + SSE with idempotent demo seed & AI config
+     --term <CODE>                      With --demo: term loaded into the hot path (default: 2026-FALL)
      --hot-path                         Include Kafka & Hot Path registration cluster (automatic with --demo)
      --monitoring                       Include Prometheus, Grafana & internal metrics exporters
      --build                            Rebuild service images before starting containers
@@ -123,13 +124,14 @@ print_demo_summary() {
     local https_port="${UNIEEE_HTTPS_PORT:-8443}"
     local ai_mode="$1"
     local window_id="$2"
+    local term_code="$3"
 
     printf "\n"
     printf "==============================================================================\n"
     printf " unieee DEMO ENVIRONMENT READY\n"
     printf "==============================================================================\n"
     printf " Web Portal (Reverse Proxy): https://localhost:%s\n" "$https_port"
-    printf " Active Hot-Path Term      : 2026-FALL (REGISTRATION_OPEN, window: %s)\n" "$window_id"
+    printf " Active Hot-Path Term      : %s (REGISTRATION_OPEN, window: %s)\n" "$term_code" "$window_id"
     printf " Survey & Admin CRUD Term  : 2027-SPRING (SURVEY_OPEN, Admin overrides allowed)\n"
     printf " AI Advisor Mode           : %s\n" "$ai_mode"
     printf "%s\n" "------------------------------------------------------------------------------"
@@ -149,6 +151,7 @@ cmd_up() {
     local build_flag=false
     local monitoring_flag=false
     local demo_flag=false
+    local demo_term="2026-FALL"
     local tls_mode="${UNIEEE_TLS_MODE:-custom}"
     local domain="${UNIEEE_DOMAIN:-localhost}"
     local le_email="${UNIEEE_LETSENCRYPT_EMAIL:-}"
@@ -162,6 +165,10 @@ cmd_up() {
             --demo)
                 demo_flag=true
                 shift
+                ;;
+            --term)
+                demo_term="${2:?--term requires an academic term code}"
+                shift 2
                 ;;
             --hot-path)
                 profile="hot-path"
@@ -290,14 +297,18 @@ cmd_up() {
         demo_window_id=$(cat "$demo_win_file")
         rm -f "$demo_win_file"
 
-        local -a prep_args=(--term "2026-FALL")
+        if [ "$demo_term" != "2026-FALL" ]; then
+            demo_window_id=$(ops_find_open_window "$demo_term") || return 1
+        fi
+
+        local -a prep_args=(--term "$demo_term")
         if [ "$build_flag" = true ]; then
             prep_args+=(--build)
         fi
         cmd_prepare_registration "${prep_args[@]}"
-        cmd_open_registration --term "2026-FALL" --window "$demo_window_id"
+        cmd_open_registration --term "$demo_term" --window "$demo_window_id"
         check_health
-        print_demo_summary "$DEMO_AI_MODE" "$demo_window_id"
+        print_demo_summary "$DEMO_AI_MODE" "$demo_window_id" "$demo_term"
         return 0
     fi
 
