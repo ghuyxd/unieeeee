@@ -77,29 +77,86 @@ Supports hardware-scaled presets (`BENCH_PROFILE=smoke|laptop|workstation|stress
 > The isolated suite in `tests/load-rust/` evaluates **only the Rust Hot Path stack** (`enrollment-engine`, `enrollment-writer`, `sse-gateway`, `PostgreSQL 17 + PgBouncer`, `Kafka 3.9 KRaft`, `Redis 7.4`, and a lightweight static `jwks-server`). It **does NOT include** Spring Boot `core-java`, Keycloak, or Nginx Reverse Proxy/TLS termination, and it leaves all original project APIs untouched.
 
 - **Required Dependency for Scenario 05 (Host-Native CLI):** [`oha`](https://github.com/hatoo/oha) (`cargo install oha`, tested on `oha 1.17.0`) runs directly on the host machine (outside Docker/Podman) targeting `127.0.0.1:18081`.
-- **Single-Host Benchmark Environment:**
-  - **CPU:** `AMD Ryzen 5 PRO 5650U` (`6 cores / 12 threads`)
-  - **RAM:** `24 GB`
-  - **Topology:** Single-host Linux running isolated Compose containers alongside `k6`, `asyncio` SSE harness, and host-native `oha` (`--profile laptop`, `--rate-limit off`).
 
 ```bash
 # Full isolated Rust benchmark (k6 + 500 concurrent asyncio SSE + host-native oha CLI)
 ./tests/load-rust/run-rust-bench.sh --profile laptop
 ```
 
-**Verified `laptop` Profile Measurements (Isolated Rust Hot Path Stack):**
+The measurements below come from `tests/load-rust/experiments/run.py`, where each experiment is one argument (named in the headings).
 
-| Tool & Scenario | Requests / Streams | Throughput | Latency (`p50 / p95 / p99`) | Unexpected Errors |
-| :--- | ---: | ---: | ---: | ---: |
-| **`oha` Host CLI (`05a-oha-read`, `c=100`)** | `1,300,017` reqs | **`64,987.8 req/s`** | `1.41 / 2.81 / 4.33 ms` *(p99.9: `8.82 ms`)* | `0.000%` |
-| **`oha` Host CLI (`05b-oha-write`, `c=100`)** | `1,325,953` reqs | **`66,282.6 req/s`** | `1.36 / 2.87 / 4.40 ms` *(p99.9: `7.97 ms`)* | `0.000%` |
-| **`k6` In-Network (`01-engine-read-rps`, 60 VUs)** | `776,126` reqs | **`25,869.5 req/s`** | `1.71 / 4.92 / 7.81 ms` | `0.000%` |
-| **`k6` In-Network (`02-engine-write-contention`, 60 VUs)** | `402,377` reqs | **`13,410.3 req/s`** | `2.28 / 13.80 / 28.44 ms` | `0.000%` |
-| **`k6` In-Network (`04-fullstack-mixed-peak`, 60 VUs + SSE)** | `515,002` reqs | **`17,164.2 req/s`** | `2.33 / 8.33 / 14.77 ms` | `0.000%` |
-| **`asyncio` SSE (`03-sse` + churn, `500/500` streams)** | `786,677` events | **`24,323.6 ev/s`** | Seat lag `p50=117.3 ms`, `p95=909.3 ms`; Personal `p95=766.9 ms` | `0` drops / `0` errors |
-| **`asyncio` SSE (`04-sse` mixed peak, `500/500` streams)** | `1,189,041` events | **`27,676.5 ev/s`** | Handshake `p95=1.84 ms` *(client-side single-core Python `json.loads` queuing under full-CPU mixed load)* | `0` drops / `0` errors |
+#### Environment and Method
 
-- **Internal Rust Service Telemetry & Correctness SLOs:** `enrollment-engine` served `4,349,030` requests at server-side **`p50 = 0.26 ms`**, **`p95 = 0.49 ms`**, **`p99 = 5.97 ms`** (`83.08 MB` peak RAM); `enrollment-writer` committed `55,185` PostgreSQL events across `795` batches (`p50 = 14.86 ms`, `p95 = 47.16 ms`, `0` DLQ); `sse-gateway` sustained `500/500` streams with `0` `slow_consumer_lagged_events` (`40.07 MB` peak RAM); post-run verification confirmed **`0` overbooking**, **`0` 20-week Bitmask schedule conflicts**, **`0` duplicate enrollments**, **`0|0|0` reconciliation**, and `RAM == PostgreSQL` parity (`597 == 597`).
+The experiments ran on 28 December 2026 on an ordinary laptop, with every service and the load generator in containers on the same machine.
+
+| Item | Value |
+| :--- | :--- |
+| Machine | AMD Ryzen 5 PRO 5650U, 6 cores / 12 threads, 23 GB RAM, NVMe SSD |
+| Tools | `k6` for HTTP load, `pgbench` for the PostgreSQL control group, a Python client for SSE |
+| Data | 5,000 virtual students, 5 sections with 50 seats and 21 sections with 5,000 seats |
+| Scope | Rust cluster, PostgreSQL 17 + PgBouncer, Kafka 3.9 and Redis 7.4; no `core-java`, Keycloak or TLS. Only `failover` and `shared-ip` pass through Nginx |
+
+Each experiment ran twice, and `a / b` means run 1 / run 2. The maximum-throughput sweep ran once, and its script is not in this repository yet.
+
+#### Correctness Under Contention (`engine`)
+
+5,000 students raced for one 50-seat section, 200 at a time, on 5 sections per run. All 10 rounds accepted exactly 50 students, stored exactly 50 rows and finished in 0.14 to 0.34 seconds. In a section restricted to one cohort, the 2,500 eligible students were accepted and the other 2,500 were rejected. The invariant check found 0 overbooked sections, 0 duplicate courses and 0 schedule conflicts, and the seat counts in RAM matched the database.
+
+#### Speed Against PostgreSQL (`engine`, `spread`, `control`)
+
+The table shows successful registrations per second. The two PostgreSQL approaches run through `pgbench` without HTTP or authentication and without waiting for the disk (`synchronous_commit = off`), because Kafka also acknowledges a command before it reaches the disk.
+
+| Approach | One section, 10 connections | One section, 100 connections | 20 sections, 100 connections |
+| :--- | ---: | ---: | ---: |
+| Row lock (`SELECT … FOR UPDATE`) | 813 / 801 | 496 / 499 | 2,914 / 2,917 |
+| Conditional `UPDATE` | 5,348 / 5,125 | 2,174 / 2,170 | 3,110 / 3,250 |
+| **Rust cluster** | 3,763 / 3,732 | **23,319 / 22,318** | **19,390 / 19,908** |
+
+With 100 connections on one section, the Rust cluster is 45 to 47 times faster than row locks and 10 to 11 times faster than a conditional `UPDATE`. Spread over 20 sections, it is still more than 6 times faster than both. With only 10 connections the conditional `UPDATE` is faster, so the design pays off when many students compete.
+
+The Rust rate counts the `202` answer, when the seat is held and Kafka has the command. The writer then stores 3,200 to 3,700 registrations per second in PostgreSQL.
+
+#### Failover (`failover`)
+
+The active engine was killed after 12 seconds of steady load at 300 requests per second, 5 times per run.
+
+| Measure | Run 1 | Run 2 |
+| :--- | ---: | ---: |
+| Interruption, median | 3.7 s | 3.4 s |
+| Lowest – highest | 3.3 – 3.9 s | 3.3 – 3.5 s |
+| Acknowledged registrations | 49,672 | 49,570 |
+| Of these, lost | 0 | 0 |
+
+Promoting the standby takes only about 0.17 seconds. Most of the remaining time goes to confirming that the active engine is down. A student who clicks during the interruption gets an error and has to try again, but no acknowledged seat is lost.
+
+#### Seat-Count Delay (`sse`)
+
+`k6` made 1,000 registrations per second while 20 extra streams measured the time from a seat change to its arrival.
+
+| Open streams | Median (ms) | 95% within (ms) |
+| ---: | ---: | ---: |
+| 500 | 28 / 47 | 39 / 62 |
+| 2,000 | 33 / 52 | 48 / 70 |
+| 5,000 | 48 / 70 | 78 / 101 |
+
+With 10 times more streams, the median delay less than doubles. No stream was dropped.
+
+#### Fairness (`spammer`, `cart`, `shared-ip`)
+
+- **Flooding:** an account with 50 threads held at most one seat. The other students were all accepted, and 95% of their requests finished within 3 ms.
+- **Whole cart:** 2,000 students sent 7 sections each, and all 14,000 registrations were accepted in 2.2 to 2.8 seconds, against almost 27 seconds when clicking sections one by one.
+- **Shared IP address:** with the default Nginx limit of 25 requests per second per address, only 1 of 5 students behind one address completed a 7-section cart, and none did in groups of 20 or more. At 1,000 requests per second, everyone in groups of 5, 20 and 100 did, and 432 to 470 students did in the group of 500. Raise this limit for places such as dormitories; the per-account limit still stops flooding.
+
+#### Maximum Throughput
+
+The load rose by 1,000 requests per second per step until it missed the target, then dropped to a stable level that was held for 20 seconds. The target was 95% within 500 ms, 99% within 1 second and fewer than 0.5% errors.
+
+| Load | Sustained rate | 95% within | Errors |
+| :--- | ---: | ---: | ---: |
+| Writes only (register and drop) | about 21,300 requests/s | 63 ms | 0 |
+| 60% reads, 40% writes | about 20,000 requests/s | 57 ms | 0 |
+
+The latency stays far below the target. The limit was the CPU of the machine, which the load generator shares: at about 17,700 writes per second, the engine used fewer than 2 of the 12 threads on average, while `k6` used almost 4.
 
 ---
 

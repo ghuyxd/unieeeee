@@ -79,23 +79,33 @@ Xem hướng dẫn `curl` cho sinh viên, cấu hình LLM cho Trợ lý AI và k
 
 ---
 
-## Benchmark Cụm Rust Hot Path Cô lập (`tests/load-rust/`)
+## Thực nghiệm Cụm Rust Hot Path (`tests/load-rust/`)
 
 > [!IMPORTANT]
-> **Chỉ Benchmark Stack Rust Cô lập:** Các số liệu dưới đây chỉ đo **riêng cụm Rust Hot Path** (`enrollment-engine`, `enrollment-writer`, `sse-gateway`, PostgreSQL 17 + PgBouncer, Kafka 3.9, Redis 7.4, `jwks-server` tĩnh) và **chưa bao gồm** Java `core-java`, Keycloak hay Nginx/TLS. Kịch bản chạy trên host yêu cầu [`oha`](https://github.com/hatoo/oha) (`cargo install oha`). Chi tiết tại [`tests/load-rust/README.vi.md`](./tests/load-rust/README.vi.md).
+> **Chỉ đo cụm Rust:** Tải được gửi thẳng vào `enrollment-engine`, `enrollment-writer` và `sse-gateway`, phía sau là PostgreSQL 17 + PgBouncer, Kafka 3.9 và Redis 7.4. Kết quả chưa bao gồm Java `core-java`, Keycloak và TLS; riêng thí nghiệm tắt máy chính và chung địa chỉ mạng có đi qua Nginx.
 
-- **Môi trường Benchmark:** `CPU: AMD Ryzen 5 PRO 5650U (6C/12T)` | `RAM: 24 GB` | Single-host Linux (cấu hình `laptop`, `--rate-limit off`).
+Các thí nghiệm được chạy ngày 28/12/2026 trên một máy tính xách tay phổ thông (AMD Ryzen 5 PRO 5650U, 6 nhân 12 luồng, 23 GB RAM, SSD NVMe), trong đó bộ phát tải cùng chạy trên máy này. Mỗi thí nghiệm chạy hai lần độc lập và trình bày dưới dạng lần 1 / lần 2, riêng phép dò thông lượng tối đa chạy một lượt.
 
-| Kịch bản / Công cụ | Thông lượng | Độ trễ / Giao nhận | Lỗi |
-| :--- | :--- | :--- | :--- |
-| `05a-oha-read` (host `oha 1.17.0`, `c=100`) | **64,987.8 req/s** (1,300,017 reqs) | `p50=1.41 ms`, `p95=2.81 ms`, `p99=4.33 ms` | `0.000%` |
-| `05b-oha-write` (host `oha 1.17.0`, `c=100`) | **66,282.6 req/s** (1,325,953 reqs) | `p50=1.36 ms`, `p95=2.87 ms`, `p99=4.40 ms` | `0.000%` |
-| `01-engine-read-rps` (`k6`, 60 VUs) | **25,869.5 req/s** | `p95=4.92 ms`, `p99=7.81 ms` | `0.000%` |
-| `02-engine-write-contention` (`k6`, 60 VUs) | **13,410.3 req/s** | `p95=13.80 ms` | `0.000%` |
-| `04-fullstack-mixed-peak` (`k6`, 60 VUs + SSE) | **17,164.2 req/s** | `p95=8.33 ms`, `p99=14.77 ms` | `0.000%` |
-| `03` / `04` SSE (`asyncio`, 500 streams) | **24,323.6** / **27,676.5 ev/s** | `500/500` streams (`350` lớp + `150` cá nhân) | `0` drop |
+| Vấn đề đặt ra | Kết quả đo được | Ý nghĩa |
+| :--- | :--- | :--- |
+| 5.000 người tranh một lớp 50 chỗ | Nhận đúng 50 người trong cả 10 lượt, mỗi lượt xong trong 0,14 đến 0,34 giây | Sĩ số luôn chính xác, kể cả khi 100 người tranh một chỗ |
+| Tải dồn trong thời gian ngắn | Khoảng 21.300 yêu cầu ghi mỗi giây, 95% xong trong 63 mili giây, lỗi bằng 0 | 5.000 sinh viên gửi giỏ 7 lớp chỉ cần chưa tới 2 giây công suất |
+| Máy chính bị tắt giữa lúc có tải | Phục hồi trong 3,3 đến 3,9 giây, giữ trọn 99.242 đăng ký đã báo nhận | Kết quả đã báo cho sinh viên luôn được bảo toàn |
+| 5.000 kết nối cùng theo dõi sĩ số | Độ trễ trung vị 48 / 70 mili giây, 95% số tin tới trong 78 / 101 mili giây | Sĩ số trên màn hình gần như tức thời |
+| Một tài khoản gửi dồn bằng 50 luồng | Giữ được tối đa một chỗ, 95% yêu cầu của người khác xong trong 3 mili giây | Công cụ gửi dồn mất lợi thế |
+| 2.000 sinh viên cùng gửi giỏ 7 lớp | Nhận đủ 14.000 lượt đăng ký trong 2,2 đến 2,8 giây | Đăng ký cả giỏ chỉ mất vài giây thay vì đua bấm từng lớp |
 
-- **Telemetry & Bất biến:** `enrollment-engine` xử lý nội bộ `p50=0.26 ms` / `p95=0.49 ms` (`83.08 MB` RAM đỉnh); `enrollment-writer` commit `55,185` event xuống PostgreSQL qua `795` batch (`0` DLQ); **`0` overbooking**, **`0` trùng lịch Bitmask 20 tuần**, **`0` trùng môn**, đối soát **`0|0|0`** và `RAM == PG` (`597 == 597`).
+Bảng dưới đây so số đăng ký thành công mỗi giây với hai cách giữ chỗ phổ biến trong PostgreSQL. Hai cách này chạy bằng `pgbench`, bỏ qua tầng HTTP và bước xác thực, đồng thời không chờ ghi đĩa (`synchronous_commit = off`), vì Kafka trong hệ thống cũng xác nhận lệnh trước khi dữ liệu xuống đĩa.
+
+| Cách làm | Một lớp, 10 kết nối | Một lớp, 100 kết nối | 20 lớp, 100 kết nối |
+| :--- | ---: | ---: | ---: |
+| Khóa dòng (`SELECT … FOR UPDATE`) | 813 / 801 | 496 / 499 | 2.914 / 2.917 |
+| `UPDATE` có điều kiện | 5.348 / 5.125 | 2.174 / 2.170 | 3.110 / 3.250 |
+| **Cụm Rust** | 3.763 / 3.732 | **23.319 / 22.318** | **19.390 / 19.908** |
+
+Khi 100 kết nối dồn vào một lớp, cụm Rust nhanh gấp 45 đến 47 lần khóa dòng và gấp 10 đến 11 lần `UPDATE` có điều kiện. Ở mức 10 kết nối, `UPDATE` có điều kiện nhanh hơn, vì vậy lợi ích của thiết kế thể hiện khi nhiều người cùng tranh chỗ, đúng với đặc điểm của giờ mở cổng. Các con số này tính tới lúc giữ được chỗ và trả lời sinh viên; ở phía sau, writer ghi xuống PostgreSQL 3.200 đến 3.700 đăng ký mỗi giây.
+
+Cách đo, kết quả đầy đủ và lệnh chạy lại nằm ở [`tests/load-rust/README.vi.md`](./tests/load-rust/README.vi.md).
 
 ---
 

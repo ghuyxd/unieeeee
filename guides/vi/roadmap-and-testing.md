@@ -77,29 +77,86 @@ Hỗ trợ các preset cấu hình (`BENCH_PROFILE=smoke|laptop|workstation|stre
 > Bộ benchmark tại `tests/load-rust/` chỉ đo **riêng cụm dịch vụ Rust Hot Path** (`enrollment-engine`, `enrollment-writer`, `sse-gateway`, `PostgreSQL 17 + PgBouncer`, `Kafka 3.9 KRaft`, `Redis 7.4` và `jwks-server` tĩnh), **không bao gồm** Spring Boot `core-java`, Keycloak hay Nginx Reverse Proxy / TLS termination, và hoàn toàn không chỉnh sửa API gốc của dự án.
 
 - **Phụ thuộc cho Kịch bản 05 (CLI trên host):** [`oha`](https://github.com/hatoo/oha) (`cargo install oha`, đã kiểm thử với `oha 1.17.0`) chạy trực tiếp trên máy host (không qua Docker/Podman) trỏ tới `127.0.0.1:18081`.
-- **Môi trường Benchmark Single-Host:**
-  - **CPU:** `AMD Ryzen 5 PRO 5650U` (`6 cores / 12 threads`)
-  - **RAM:** `24 GB`
-  - **Mô hình:** Single-host Linux chạy cụm container cô lập song song với `k6`, trình đo `asyncio` SSE và `oha` CLI trên máy host (`--profile laptop`, `--rate-limit off`).
 
 ```bash
 # Chạy đầy đủ benchmark Rust cô lập (k6 + 500 SSE đồng thời + oha CLI trực tiếp trên host)
 ./tests/load-rust/run-rust-bench.sh --profile laptop
 ```
 
-**Kết quả Đo thực tế Cấu hình `laptop` (Cụm Rust Hot Path Cô lập):**
+Các số liệu dưới đây đến từ `tests/load-rust/experiments/run.py`, trong đó mỗi thí nghiệm là một tham số (ghi ở từng đề mục).
 
-| Công cụ & Kịch bản | Tổng Request / Kết nối | Thông lượng | Độ trễ (`p50 / p95 / p99`) | Lỗi ngoài dự kiến |
-| :--- | ---: | ---: | ---: | ---: |
-| **`oha` Host CLI (`05a-oha-read`, `c=100`)** | `1,300,017` reqs | **`64,987.8 req/s`** | `1.41 / 2.81 / 4.33 ms` *(p99.9: `8.82 ms`)* | `0.000%` |
-| **`oha` Host CLI (`05b-oha-write`, `c=100`)** | `1,325,953` reqs | **`66,282.6 req/s`** | `1.36 / 2.87 / 4.40 ms` *(p99.9: `7.97 ms`)* | `0.000%` |
-| **`k6` Nội bộ (`01-engine-read-rps`, 60 VUs)** | `776,126` reqs | **`25,869.5 req/s`** | `1.71 / 4.92 / 7.81 ms` | `0.000%` |
-| **`k6` Nội bộ (`02-engine-write-contention`, 60 VUs)** | `402,377` reqs | **`13,410.3 req/s`** | `2.28 / 13.80 / 28.44 ms` | `0.000%` |
-| **`k6` Nội bộ (`04-fullstack-mixed-peak`, 60 VUs + SSE)** | `515,002` reqs | **`17,164.2 req/s`** | `2.33 / 8.33 / 14.77 ms` | `0.000%` |
-| **`asyncio` SSE (`03-sse` + churn, `500/500` streams)** | `786,677` events | **`24,323.6 ev/s`** | Seat lag `p50=117.3 ms`, `p95=909.3 ms`; Personal `p95=766.9 ms` | `0` drops / `0` lỗi |
-| **`asyncio` SSE (`04-sse` mixed peak, `500/500` streams)** | `1,189,041` events | **`27,676.5 ev/s`** | Handshake `p95=1.84 ms` *(hàng đợi `json.loads` 1 luồng Python khi CPU bão hòa ở pha hỗn hợp)* | `0` drops / `0` lỗi |
+#### Môi trường và cách đo
 
-- **Telemetry nội bộ & Bất biến Đúng đắn:** `enrollment-engine` xử lý `4,349,030` request với độ trễ nội bộ **`p50 = 0.26 ms`**, **`p95 = 0.49 ms`**, **`p99 = 5.97 ms`** (`83.08 MB` RAM đỉnh); `enrollment-writer` commit `55,185` event xuống PostgreSQL qua `795` batch (`p50 = 14.86 ms`, `p95 = 47.16 ms`, `0` DLQ); `sse-gateway` giữ `500/500` kết nối đồng thời với `0` `slow_consumer_lagged_events` (`40.07 MB` RAM đỉnh); kiểm chứng sau tải đạt **`0` overbooking**, **`0` trùng lịch Bitmask 20 tuần**, **`0` trùng môn học**, đối soát **`0|0|0`** và khớp `RAM == PostgreSQL` (`597 == 597`).
+Các thí nghiệm được chạy ngày 28/12/2026 trên một máy tính xách tay phổ thông, trong đó mọi dịch vụ và bộ phát tải cùng chạy trong container trên máy này.
+
+| Mục | Giá trị |
+| :--- | :--- |
+| Máy | AMD Ryzen 5 PRO 5650U, 6 nhân 12 luồng, 23 GB RAM, SSD NVMe |
+| Công cụ | `k6` để tạo tải HTTP, `pgbench` cho nhóm đối chứng, chương trình Python cho kênh SSE |
+| Dữ liệu | 5.000 sinh viên ảo, 5 lớp 50 chỗ và 21 lớp 5.000 chỗ |
+| Phạm vi | Cụm Rust, PostgreSQL 17 + PgBouncer, Kafka 3.9 và Redis 7.4; chưa bao gồm `core-java`, Keycloak và TLS. Chỉ `failover` và `shared-ip` đi qua Nginx |
+
+Mỗi thí nghiệm chạy hai lần độc lập, trình bày dưới dạng lần 1 / lần 2. Riêng phép dò thông lượng tối đa chạy một lượt, và kịch bản của phép dò này chưa có trong repo.
+
+#### Tính đúng khi tranh chỗ (`engine`)
+
+5.000 người ảo cùng tranh một lớp 50 chỗ, trong đó 200 người gửi cùng lúc, lặp lại trên 5 lớp ở mỗi lần đo. Cả 10 lượt đều có đúng 50 người được nhận, cơ sở dữ liệu ghi đúng 50 dòng, và mỗi lượt xong trong 0,14 đến 0,34 giây. Với lớp giới hạn khóa, 2.500 người đúng khóa được nhận và 2.500 người còn lại bị từ chối. Chương trình quét dữ liệu cho kết quả 0 lớp vượt sĩ số, 0 trường hợp trùng môn, 0 trường hợp trùng lịch, và sĩ số trong RAM khớp với cơ sở dữ liệu.
+
+#### Tốc độ so với cách làm trong PostgreSQL (`engine`, `spread`, `control`)
+
+Bảng dưới đây ghi số đăng ký thành công mỗi giây. Hai cách làm trong PostgreSQL chạy bằng `pgbench`, bỏ qua tầng HTTP và bước xác thực, đồng thời không chờ ghi đĩa (`synchronous_commit = off`), vì Kafka trong hệ thống cũng xác nhận lệnh trước khi dữ liệu xuống đĩa.
+
+| Cách làm | Một lớp, 10 kết nối | Một lớp, 100 kết nối | 20 lớp, 100 kết nối |
+| :--- | ---: | ---: | ---: |
+| Khóa dòng (`SELECT … FOR UPDATE`) | 813 / 801 | 496 / 499 | 2.914 / 2.917 |
+| `UPDATE` có điều kiện | 5.348 / 5.125 | 2.174 / 2.170 | 3.110 / 3.250 |
+| **Cụm Rust** | 3.763 / 3.732 | **23.319 / 22.318** | **19.390 / 19.908** |
+
+Khi 100 kết nối dồn vào một lớp, cụm Rust nhanh gấp 45 đến 47 lần khóa dòng và gấp 10 đến 11 lần `UPDATE` có điều kiện. Khi rải ra 20 lớp, cụm Rust vẫn cao hơn cả hai cách trên 6 lần. Ở mức 10 kết nối, `UPDATE` có điều kiện nhanh hơn, vì vậy lợi ích của thiết kế thể hiện khi nhiều người cùng tranh chỗ.
+
+Số của cụm Rust tính tới lúc trả lời `202`, khi chỗ đã được giữ và lệnh đã nằm trong Kafka. Ở phía sau, writer ghi xuống PostgreSQL 3.200 đến 3.700 đăng ký mỗi giây.
+
+#### Khả năng chịu lỗi (`failover`)
+
+Kịch bản gửi đều 300 yêu cầu mỗi giây, sau 12 giây thì tắt đột ngột máy chính, lặp lại 5 lượt ở mỗi lần đo.
+
+| Chỉ số | Lần 1 | Lần 2 |
+| :--- | ---: | ---: |
+| Thời gian gián đoạn, trung vị | 3,7 giây | 3,4 giây |
+| Thấp nhất – cao nhất | 3,3 – 3,9 giây | 3,3 – 3,5 giây |
+| Đăng ký đã báo nhận | 49.672 | 49.570 |
+| Trong đó thất lạc | 0 | 0 |
+
+Riêng bước đưa máy dự phòng lên chỉ mất khoảng 0,17 giây, phần lớn thời gian còn lại dành cho việc dò để chắc chắn máy chính đã ngừng. Sinh viên bấm đúng lúc gián đoạn sẽ nhận lỗi và cần bấm lại, còn mọi chỗ đã báo nhận đều được giữ trọn.
+
+#### Độ trễ của sĩ số trên màn hình (`sse`)
+
+`k6` tạo ra 1.000 đăng ký mỗi giây, trong khi 20 kết nối riêng đo khoảng thời gian từ lúc sĩ số đổi tới lúc nhận được tin.
+
+| Số kết nối đang mở | Trung vị (ms) | 95% số tin tới trong (ms) |
+| ---: | ---: | ---: |
+| 500 | 28 / 47 | 39 / 62 |
+| 2.000 | 33 / 52 | 48 / 70 |
+| 5.000 | 48 / 70 | 78 / 101 |
+
+Khi số kết nối tăng 10 lần, độ trễ trung vị chỉ tăng chưa tới 2 lần, đồng thời mọi kết nối đều được duy trì tới hết phép đo.
+
+#### Sự công bằng (`spammer`, `cart`, `shared-ip`)
+
+- **Gửi dồn:** tài khoản dùng 50 luồng giữ được tối đa một chỗ, trong khi người dùng bình thường được nhận đầy đủ và 95% yêu cầu của họ xong trong 3 mili giây.
+- **Gửi cả giỏ:** 2.000 sinh viên cùng gửi giỏ 7 lớp, toàn bộ 14.000 lượt đăng ký được nhận trong 2,2 đến 2,8 giây, so với gần 27 giây khi bấm từng lớp.
+- **Chung địa chỉ mạng:** ở mức mặc định của Nginx là 25 yêu cầu mỗi giây cho một địa chỉ, chỉ 1 trong 5 sinh viên chung địa chỉ gửi được trọn giỏ 7 lớp, còn từ 20 người trở lên thì không ai gửi được. Ở mức 1.000 yêu cầu mỗi giây, mọi sinh viên trong các nhóm 5, 20 và 100 người đều gửi được trọn giỏ, nhóm 500 người đạt 432 đến 470. Vì vậy cần nâng mức này cho những nơi như ký túc xá, còn việc chống gửi dồn do hạn mức theo tài khoản đảm nhận.
+
+#### Thông lượng tối đa
+
+Tải được tăng thêm 1.000 yêu cầu mỗi giây ở từng bước cho tới khi chạm ngưỡng, sau đó giảm dần để tìm mức ổn định và chạy giữ tải 20 giây để xác nhận. Một mức tải được tính là đạt khi 95% yêu cầu xong trong 500 mili giây, 99% xong trong 1 giây và tỷ lệ lỗi dưới 0,5%.
+
+| Loại tải | Mức duy trì | 95% xong trong | Lỗi |
+| :--- | ---: | ---: | ---: |
+| Chỉ ghi (đăng ký và hủy) | khoảng 21.300 yêu cầu/giây | 63 ms | 0 |
+| 60% đọc, 40% ghi | khoảng 20.000 yêu cầu/giây | 57 ms | 0 |
+
+Độ trễ vẫn thấp hơn nhiều so với ngưỡng đặt ra. Giới hạn nằm ở bộ xử lý của máy đo, vốn phải chia cho cả bộ phát tải: khi ghi khoảng 17.700 yêu cầu mỗi giây, engine dùng trung bình chưa tới 2 trong số 12 luồng, trong khi `k6` dùng gần 4 luồng.
 
 ---
 

@@ -79,23 +79,33 @@ For full `curl` walkthroughs, AI Advisor setup, and Active–Standby failover dr
 
 ---
 
-## Isolated Rust Hot Path Benchmark (`tests/load-rust/`)
+## Rust Hot Path Benchmark (`tests/load-rust/`)
 
 > [!IMPORTANT]
-> **Isolated Rust Stack Only:** Measures **only the isolated Rust Hot Path** (`enrollment-engine`, `enrollment-writer`, `sse-gateway`, PostgreSQL 17 + PgBouncer, Kafka 3.9, Redis 7.4, static `jwks-server`) and **excludes** Java `core-java`, Keycloak, and Nginx/TLS. Host scenarios require [`oha`](https://github.com/hatoo/oha) (`cargo install oha`). Details in [`tests/load-rust/README.md`](./tests/load-rust/README.md).
+> **Rust cluster only:** Load goes straight to `enrollment-engine`, `enrollment-writer` and `sse-gateway` with PostgreSQL 17 + PgBouncer, Kafka 3.9 and Redis 7.4 behind them. Java `core-java`, Keycloak and TLS are not measured; only the failover and shared-IP experiments pass through Nginx.
 
-- **Environment:** `CPU: AMD Ryzen 5 PRO 5650U (6C/12T)` | `RAM: 24 GB` | Single-host Linux (`laptop` profile, `--rate-limit off`).
+The experiments ran on 28 December 2026 on an ordinary laptop (AMD Ryzen 5 PRO 5650U, 6 cores / 12 threads, 23 GB RAM, NVMe SSD) that also ran the load generator. Each one ran twice, except the maximum-throughput sweep, which ran once; `a / b` means run 1 / run 2.
 
-| Scenario / Tool | Throughput | Latency / Delivery | Errors |
-| :--- | :--- | :--- | :--- |
-| `05a-oha-read` (host `oha 1.17.0`, `c=100`) | **64,987.8 req/s** (1,300,017 reqs) | `p50=1.41 ms`, `p95=2.81 ms`, `p99=4.33 ms` | `0.000%` |
-| `05b-oha-write` (host `oha 1.17.0`, `c=100`) | **66,282.6 req/s** (1,325,953 reqs) | `p50=1.36 ms`, `p95=2.87 ms`, `p99=4.40 ms` | `0.000%` |
-| `01-engine-read-rps` (`k6`, 60 VUs) | **25,869.5 req/s** | `p95=4.92 ms`, `p99=7.81 ms` | `0.000%` |
-| `02-engine-write-contention` (`k6`, 60 VUs) | **13,410.3 req/s** | `p95=13.80 ms` | `0.000%` |
-| `04-fullstack-mixed-peak` (`k6`, 60 VUs + SSE) | **17,164.2 req/s** | `p95=8.33 ms`, `p99=14.77 ms` | `0.000%` |
-| `03` / `04` SSE (`asyncio`, 500 streams) | **24,323.6** / **27,676.5 ev/s** | `500/500` streams (`350` section + `150` personal) | `0` drops |
+| Problem | Measured result | What it means |
+| :--- | :--- | :--- |
+| 5,000 students race for 50 seats | Exactly 50 accepted in all 10 rounds, each finished in 0.14–0.34 s | No overbooking, even with 100 students per seat |
+| Load arrives in a short burst | About 21,300 write requests/s, 95% within 63 ms, no errors | 5,000 students sending 7-section carts add up to less than 2 s of work |
+| The active engine is killed under load | Service resumes after 3.3–3.9 s; all 99,242 acknowledged registrations are in the database | A seat reported as held stays held |
+| 5,000 open streams watch seat counts | Median delay 48 / 70 ms, 95% within 78 / 101 ms | Seat counts change on screen almost instantly |
+| One account floods with 50 threads | It holds at most one seat; 95% of other students' requests finish within 3 ms | Flooding brings no advantage |
+| 2,000 students send 7-section carts at once | All 14,000 registrations accepted in 2.2–2.8 s | A full cart takes seconds, not a clicking race |
 
-- **Telemetry & Invariants:** `enrollment-engine` internal `p50=0.26 ms` / `p95=0.49 ms` (`83.08 MB` peak RAM); `enrollment-writer` committed `55,185` PostgreSQL events across `795` batches (`0` DLQ); **`0` overbooking**, **`0` 20-week Bitmask conflicts**, **`0` duplicates**, **`0|0|0` reconciliation**, and `RAM == PG` (`597 == 597`).
+The next table compares successful registrations per second with two common ways of holding a seat inside PostgreSQL. Both run through `pgbench` without HTTP or authentication and without waiting for the disk (`synchronous_commit = off`), because Kafka also acknowledges a command before it reaches the disk.
+
+| Approach | One section, 10 connections | One section, 100 connections | 20 sections, 100 connections |
+| :--- | ---: | ---: | ---: |
+| Row lock (`SELECT … FOR UPDATE`) | 813 / 801 | 496 / 499 | 2,914 / 2,917 |
+| Conditional `UPDATE` | 5,348 / 5,125 | 2,174 / 2,170 | 3,110 / 3,250 |
+| **Rust cluster** | 3,763 / 3,732 | **23,319 / 22,318** | **19,390 / 19,908** |
+
+With 100 connections on one section, the Rust cluster is 45 to 47 times faster than row locks and 10 to 11 times faster than a conditional `UPDATE`. With only 10 connections the conditional `UPDATE` is faster, so the design pays off when many students compete, which is exactly what happens when registration opens. These rates count the moment a seat is held and the student gets an answer; the writer then stores 3,200 to 3,700 registrations per second in PostgreSQL.
+
+See [`tests/load-rust/README.md`](./tests/load-rust/README.md) for the method, all results and the commands to run them again.
 
 ---
 
